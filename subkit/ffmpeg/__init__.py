@@ -13,6 +13,7 @@ from .probe import list_subtitles, video_info
 from .embed import embed
 from .extract import extract, extract_one
 from .convert import convert_subtitle
+from .hwaccel import available_accelerators
 from .runner import FFMPEG, FFPROBE, run, probe_json
 
 __all__ = [
@@ -31,6 +32,7 @@ __all__ = [
     "extract",
     "extract_one",
     "convert_subtitle",
+    "available_accelerators",
     "run",
     "probe_json",
 ]

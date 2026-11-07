@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .. import ffmpeg as ft
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -54,7 +55,8 @@ class EmbedTab(QWidget):
         hrow = QHBoxLayout()
         hrow.addWidget(QLabel("Encoder:"))
         self.hw_accel = QComboBox()
-        self.hw_accel.addItems(["CPU (libx264)", "NVIDIA (NVENC)", "Apple (VideoToolbox)", "Intel/AMD (VA-API)"])
+        for label, _key in ft.available_accelerators():
+            self.hw_accel.addItem(label)
         hrow.addWidget(self.hw_accel, 1)
         layout.addLayout(hrow)
 
