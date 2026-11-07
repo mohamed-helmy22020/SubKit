@@ -34,6 +34,37 @@ def extract_one(
     return code
 
 
+def planned_extract_paths(
+    video: str,
+    selected: list[dict],
+    out_dir: str,
+    target_format: Optional[str] = None,
+) -> list[str]:
+    os.makedirs(out_dir, exist_ok=True)
+    paths = []
+    stem = Path(video).stem
+    tf = (target_format or "").lower()
+    if tf in ("", "original", "orig"):
+        tf = None
+    for i, sub in enumerate(selected):
+        codec = sub.get("codec", "unknown")
+        lang = sub.get("language") or f"s{i + 1}"
+        if tf:
+            use_ext = tf
+        elif codec.lower() == "mov_text":
+            use_ext = "srt"
+        else:
+            use_ext = ext_for_codec(codec)
+        base = safe_name(f"{stem}_{lang}")
+        out_path = os.path.join(out_dir, f"{base}.{use_ext}")
+        counter = 1
+        while os.path.exists(out_path):
+            out_path = os.path.join(out_dir, f"{base}_{counter}.{use_ext}")
+            counter += 1
+        paths.append(out_path)
+    return paths
+
+
 def extract(
     video: str,
     selected: list[dict],

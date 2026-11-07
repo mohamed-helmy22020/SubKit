@@ -51,4 +51,15 @@ class WelcomePage(QWidget):
         brow.addStretch(1)
         layout.addLayout(brow)
 
+        layout.addSpacing(10)
+        self.continue_btn = QPushButton("Continue with selected video")
+        self.continue_btn.setMinimumWidth(200)
+        self.continue_btn.setVisible(False)
+        self.continue_btn.clicked.connect(main.go_to_work)
+        crow = QHBoxLayout()
+        crow.addStretch(1)
+        crow.addWidget(self.continue_btn)
+        crow.addStretch(1)
+        layout.addLayout(crow)
+
         layout.addStretch(2)

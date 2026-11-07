@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -151,6 +152,8 @@ class MainWindow(_QMainWindow):
 
         self._subtitle_path = None
         self._conv_input = None
+        self._current_outputs = []
+        self._cancelled = False
 
     def _icon_path(self):
         candidates = [
@@ -169,6 +172,11 @@ class MainWindow(_QMainWindow):
 
     def log_msg(self, msg):
         self.log.append(msg)
+
+    def go_to_work(self):
+        if self.video_path:
+            self.back_btn.setEnabled(True)
+            self.stack.setCurrentIndex(1)
 
     def select_video(self):
         from PyQt6.QtWidgets import QFileDialog
@@ -256,16 +264,11 @@ class MainWindow(_QMainWindow):
 
     def go_back(self):
         self.back_btn.setEnabled(False)
-        self.video_path = None
-        self.subs = []
-        self._subtitle_path = None
-        self._conv_input = None
-        self.sub_list.clear()
-        self.info_label.setText("")
-        self.video_name_label.setText("No video selected")
-        self.conv_in_label.setText("No subtitle selected")
-        self.conv_out.setText("")
+        # keep the selected video so the user can return to the tabs screen
         self.stack.setCurrentIndex(0)
+        if self.video_path:
+            self.welcome_page.continue_btn.setVisible(True)
+            self.welcome_page.continue_btn.setText(f"Continue with {Path(self.video_path).name}")
 
     def do_embed(self):
         if not self.video_path:
@@ -279,6 +282,7 @@ class MainWindow(_QMainWindow):
             QMessageBox.warning(self, "No output", "Please specify output path.")
             return
         self.log_msg(f"Output: {out}")
+        self._current_outputs = [out]
         self._run_task(
             ft.embed,
             self.video_path,
@@ -328,6 +332,7 @@ class MainWindow(_QMainWindow):
         fmt = self.extract_format.currentText().strip()
         target = None if fmt == "Original" else fmt
         self.log_msg(f"Output dir: {out_dir}")
+        self._current_outputs = ft.planned_extract_paths(self.video_path, selected, out_dir, target_format=target)
         self._run_task(ft.extract, self.video_path, selected, out_dir, target_format=target)
 
     def do_convert(self):
@@ -339,6 +344,7 @@ class MainWindow(_QMainWindow):
             QMessageBox.warning(self, "No output", "Please specify output path.")
             return
         self.log_msg(f"Output: {out}")
+        self._current_outputs = [out]
         self._run_task(ft.convert_subtitle, self._conv_input, out)
 
     def _run_task(self, fn, *args, **kwargs):
@@ -348,6 +354,8 @@ class MainWindow(_QMainWindow):
         import threading
         self._cancel_event = threading.Event()
         self._op_start = time.time()
+        self._cancelled = False
+        self._current_outputs = []
         self.progress.setVisible(True)
         self.progress.setValue(0)
         self.eta_label.setText("")
@@ -361,6 +369,7 @@ class MainWindow(_QMainWindow):
 
     def cancel_task(self):
         if self.worker and self.worker.isRunning():
+            self._cancelled = True
             self.worker.cancel()
             self.log_msg("Cancelling…")
 
@@ -382,6 +391,17 @@ class MainWindow(_QMainWindow):
         self.progress.setVisible(False)
         self.eta_label.setText("")
         self.cancel_btn.setEnabled(False)
+        if self._cancelled:
+            for p in self._current_outputs:
+                try:
+                    if os.path.exists(p):
+                        os.remove(p)
+                except OSError:
+                    pass
+            self._current_outputs = []
+            self.log_msg("Cancelled.")
+            QMessageBox.information(self, "Cancelled", "Operation cancelled.")
+            return
         status, payload = result
         if status == "err":
             self.log_msg(f"ERROR: {payload}")
