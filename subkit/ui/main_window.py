@@ -77,9 +77,10 @@ class MainWindow(_QMainWindow):
         wlayout = QVBoxLayout(work)
 
         top = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.clicked.connect(self.go_back)
-        top.addWidget(back_btn)
+        self.back_btn = QPushButton("← Back")
+        self.back_btn.setEnabled(False)
+        self.back_btn.clicked.connect(self.go_back)
+        top.addWidget(self.back_btn)
         self.video_name_label = QLabel("No video selected")
         self.video_name_label.setWordWrap(True)
         top.addWidget(self.video_name_label, 1)
@@ -120,18 +121,19 @@ class MainWindow(_QMainWindow):
         self.conv_out = self.convert_tab.conv_out
         self.conv_btn = self.convert_tab.conv_btn
 
-        prow = QHBoxLayout()
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setVisible(False)
-        prow.addWidget(self.progress, 1)
+        wlayout.addWidget(self.progress)
+
+        erow = QHBoxLayout()
         self.eta_label = QLabel("")
-        prow.addWidget(self.eta_label)
+        erow.addWidget(self.eta_label, 1)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.setEnabled(False)
         self.cancel_btn.clicked.connect(self.cancel_task)
-        prow.addWidget(self.cancel_btn)
-        wlayout.addLayout(prow)
+        erow.addWidget(self.cancel_btn)
+        wlayout.addLayout(erow)
 
         # Logs tab
         logs_widget = QWidget()
@@ -202,6 +204,7 @@ class MainWindow(_QMainWindow):
         self.embed_out.setText(str(p.parent / f"{p.stem}_embedded{p.suffix}"))
         self.extract_dir.setText(ft.default_extract_dir(path))
         self.log_msg(f"Selected video: {path} ({len(self.subs)} subtitle stream(s))")
+        self.back_btn.setEnabled(True)
         self.stack.setCurrentIndex(1)
 
     def select_subtitle(self):
@@ -252,6 +255,7 @@ class MainWindow(_QMainWindow):
             self.conv_out.setText(path)
 
     def go_back(self):
+        self.back_btn.setEnabled(False)
         self.video_path = None
         self.subs = []
         self._subtitle_path = None
