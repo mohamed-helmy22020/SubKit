@@ -18,10 +18,29 @@ Desktop application to embed subtitles into videos or extract embedded subtitle 
 
 ## Installation
 
+### Quick install (desktop app)
+
+```bash
+git clone <repo-url>
+cd SubKit
+./install.sh
+```
+
+This copies the app to `~/.local/share/subkit`, creates an isolated Python
+environment, and registers a desktop entry. Launch it from your app menu or by
+running `subkit`. To remove it:
+
+```bash
+./uninstall.sh
+```
+
+### Manual (run from source)
+
 ```bash
 git clone <repo-url>
 cd SubKit
 pip install -r requirements.txt
+python3 run.py
 ```
 
 Install `ffmpeg` (includes `ffprobe`) via your package manager, e.g.:

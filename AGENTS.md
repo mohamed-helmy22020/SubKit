@@ -8,6 +8,7 @@ SubKit is a desktop GUI app (Python + PyQt6) for embedding subtitles into videos
 - `subkit/ui.py` — PyQt6 main window.
 - `subkit/main.py`, `subkit/__main__.py` — entry points.
 - `run.py` — convenience launcher.
+- `install.sh` / `uninstall.sh` — desktop installation scripts (self-contained, venv-based).
 - `requirements.txt` — Python deps (PyQt6). System dep: ffmpeg.
 
 ## Run
