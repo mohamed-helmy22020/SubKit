@@ -8,6 +8,7 @@ from typing import Callable, Optional
 from .formats import escape_ffmpeg_path
 from .probe import video_info
 from .runner import FFMPEG, run
+from .style import build_force_style
 
 
 def embed(
@@ -19,6 +20,8 @@ def embed(
     title: Optional[str] = None,
     hw_accel: str = "cpu",
     crf: int = 23,
+    style: Optional[dict] = None,
+    respect_ass: bool = False,
     on_log: Optional[Callable[[str], None]] = None,
     on_progress: Optional[Callable[[float, Optional[float]], None]] = None,
     cancel_event=None,
@@ -26,7 +29,13 @@ def embed(
     info = video_info(video)
     duration = info.get("duration") or None
     if burn:
-        sub_filter = f"subtitles='{escape_ffmpeg_path(subtitle)}'"
+        path = escape_ffmpeg_path(subtitle)
+        passthrough = respect_ass and subtitle.lower().endswith(".ass")
+        if style and not passthrough:
+            force = build_force_style(style)
+            sub_filter = f"subtitles='{path}':force_style='{force}'"
+        else:
+            sub_filter = f"subtitles='{path}'"
         hw = (hw_accel or "cpu").lower()
         if hw == "vaapi":
             cmd = [

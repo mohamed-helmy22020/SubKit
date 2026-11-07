@@ -25,6 +25,7 @@ from .welcome_page import WelcomePage
 from .embed_tab import EmbedTab
 from .extract_tab import ExtractTab
 from .convert_tab import ConvertTab
+from .style_tab import StyleTab
 from .. import ffmpeg as ft
 
 
@@ -93,9 +94,11 @@ class MainWindow(_QMainWindow):
         self.embed_tab = EmbedTab(self)
         self.extract_tab = ExtractTab(self)
         self.convert_tab = ConvertTab(self)
+        self.style_tab = StyleTab(self)
         tabs.addTab(self.embed_tab, "Embed")
         tabs.addTab(self.extract_tab, "Extract")
         tabs.addTab(self.convert_tab, "Convert")
+        tabs.addTab(self.style_tab, "Style")
 
         # Aliases for existing logic
         self.sub_label = self.embed_tab.sub_label
@@ -282,6 +285,8 @@ class MainWindow(_QMainWindow):
             title=self.title_edit.text().strip() or None,
             hw_accel=self._hw_accel_key(),
             crf=self._crf_value(),
+            style=self.style_tab.get_style(),
+            respect_ass=self.style_tab.respect_ass(),
         )
 
     def _hw_accel_key(self):

@@ -15,6 +15,7 @@ from .extract import extract, extract_one
 from .convert import convert_subtitle
 from .hwaccel import available_accelerators
 from .runner import FFMPEG, FFPROBE, run, probe_json
+from .style import build_force_style
 
 __all__ = [
     "CODEC_EXT",
@@ -33,6 +34,7 @@ __all__ = [
     "extract_one",
     "convert_subtitle",
     "available_accelerators",
+    "build_force_style",
     "run",
     "probe_json",
 ]
