@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -49,6 +50,13 @@ class EmbedTab(QWidget):
         self.title_edit = QLineEdit()
         opts.addWidget(self.title_edit, 1)
         layout.addLayout(opts)
+
+        hrow = QHBoxLayout()
+        hrow.addWidget(QLabel("Encoder:"))
+        self.hw_accel = QComboBox()
+        self.hw_accel.addItems(["CPU (libx264)", "NVIDIA (NVENC)", "Apple (VideoToolbox)", "Intel/AMD (VA-API)"])
+        hrow.addWidget(self.hw_accel, 1)
+        layout.addLayout(hrow)
 
         self.embed_btn = QPushButton("Embed")
         self.embed_btn.clicked.connect(main.do_embed)

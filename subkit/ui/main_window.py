@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
@@ -103,6 +104,7 @@ class MainWindow(_QMainWindow):
         self.lang_edit = self.embed_tab.lang_edit
         self.title_edit = self.embed_tab.title_edit
         self.embed_btn = self.embed_tab.embed_btn
+        self.hw_accel = self.embed_tab.hw_accel
 
         self.sub_list = self.extract_tab.sub_list
         self.extract_dir = self.extract_tab.extract_dir
@@ -114,10 +116,18 @@ class MainWindow(_QMainWindow):
         self.conv_out = self.convert_tab.conv_out
         self.conv_btn = self.convert_tab.conv_btn
 
+        prow = QHBoxLayout()
         self.progress = QProgressBar()
-        self.progress.setRange(0, 0)
+        self.progress.setRange(0, 100)
         self.progress.setVisible(False)
-        wlayout.addWidget(self.progress)
+        prow.addWidget(self.progress, 1)
+        self.eta_label = QLabel("")
+        prow.addWidget(self.eta_label)
+        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.clicked.connect(self.cancel_task)
+        prow.addWidget(self.cancel_btn)
+        wlayout.addLayout(prow)
 
         # Logs tab
         logs_widget = QWidget()
@@ -268,7 +278,18 @@ class MainWindow(_QMainWindow):
             burn=self.burn_check.isChecked(),
             language=self.lang_edit.text().strip() or None,
             title=self.title_edit.text().strip() or None,
+            hw_accel=self._hw_accel_key(),
         )
+
+    def _hw_accel_key(self):
+        text = self.hw_accel.currentText()
+        if text.startswith("NVIDIA"):
+            return "nvenc"
+        if text.startswith("Apple"):
+            return "videotoolbox"
+        if text.startswith("Intel"):
+            return "vaapi"
+        return "cpu"
 
     def do_extract(self):
         if not self.video_path:
@@ -304,15 +325,43 @@ class MainWindow(_QMainWindow):
         if self.worker and self.worker.isRunning():
             QMessageBox.information(self, "Busy", "A task is already running.")
             return
+        import threading
+        self._cancel_event = threading.Event()
+        self._op_start = time.time()
         self.progress.setVisible(True)
+        self.progress.setValue(0)
+        self.eta_label.setText("")
+        self.cancel_btn.setEnabled(True)
         self.log_msg("Starting…")
-        self.worker = Worker(fn, *args, **kwargs)
+        self.worker = Worker(fn, *args, cancel_event=self._cancel_event, **kwargs)
         self.worker.log.connect(self.log_msg)
+        self.worker.progress.connect(self._on_progress)
         self.worker.finished.connect(self._on_finished)
         self.worker.start()
 
+    def cancel_task(self):
+        if self.worker and self.worker.isRunning():
+            self.worker.cancel()
+            self.log_msg("Cancelling…")
+
+    def _on_progress(self, current, total):
+        if total and total > 0:
+            pct = min(100, int(current / total * 100))
+            self.progress.setValue(pct)
+            if current > 0:
+                elapsed = time.time() - self._op_start
+                eta = (total - current) * (elapsed / current)
+                mins, secs = divmod(int(eta), 60)
+                hrs, mins = divmod(mins, 60)
+                if hrs:
+                    self.eta_label.setText(f"ETA: {hrs}:{mins:02d}:{secs:02d}")
+                else:
+                    self.eta_label.setText(f"ETA: {mins}:{secs:02d}")
+
     def _on_finished(self, result):
         self.progress.setVisible(False)
+        self.eta_label.setText("")
+        self.cancel_btn.setEnabled(False)
         status, payload = result
         if status == "err":
             self.log_msg(f"ERROR: {payload}")

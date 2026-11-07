@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .formats import escape_ffmpeg_path
+from .probe import video_info
 from .runner import FFMPEG, run
 
 
@@ -16,16 +17,38 @@ def embed(
     burn: bool = False,
     language: Optional[str] = None,
     title: Optional[str] = None,
+    hw_accel: str = "cpu",
     on_log: Optional[Callable[[str], None]] = None,
+    on_progress: Optional[Callable[[float, Optional[float]], None]] = None,
+    cancel_event=None,
 ) -> int:
+    info = video_info(video)
+    duration = info.get("duration") or None
     if burn:
-        cmd = [
-            FFMPEG, "-y",
-            "-i", video,
-            "-vf", f"subtitles={escape_ffmpeg_path(subtitle)}",
-            "-c:a", "copy",
-            output,
-        ]
+        sub_filter = f"subtitles={escape_ffmpeg_path(subtitle)}"
+        hw = (hw_accel or "cpu").lower()
+        if hw == "vaapi":
+            cmd = [
+                FFMPEG, "-y",
+                "-vaapi_device", "/dev/dri/renderD128",
+                "-i", video,
+                "-vf", f"{sub_filter},format=nv12,hwupload",
+                "-c:v", "h264_vaapi",
+                "-c:a", "copy",
+                output,
+            ]
+        else:
+            cmd = [
+                FFMPEG, "-y",
+                "-i", video,
+                "-vf", sub_filter,
+                "-c:a", "copy",
+            ]
+            if hw == "nvenc":
+                cmd += ["-c:v", "h264_nvenc"]
+            elif hw == "videotoolbox":
+                cmd += ["-c:v", "h264_videotoolbox"]
+            cmd.append(output)
     else:
         ext = Path(output).suffix.lower().lstrip(".")
         if ext in {"mp4", "m4v", "mov"}:
@@ -49,5 +72,5 @@ def embed(
         if title:
             cmd += ["-metadata:s:s:0", f"title={title}"]
         cmd.append(output)
-    code, _ = run(cmd, on_log)
+    code, _ = run(cmd, on_log=on_log, on_progress=on_progress, cancel_event=cancel_event, duration=duration)
     return code
