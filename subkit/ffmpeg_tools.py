@@ -227,3 +227,13 @@ def extract(
         code = extract_one(video, sub["index"], codec, out_path, on_log=on_log)
         results.append((sub, out_path, code))
     return results
+
+
+def convert_subtitle(
+    input_path: str,
+    output_path: str,
+    on_log: Optional[Callable[[str], None]] = None,
+) -> int:
+    cmd = [FFMPEG, "-y", "-i", input_path, output_path]
+    code, _ = _run(cmd, on_log)
+    return code

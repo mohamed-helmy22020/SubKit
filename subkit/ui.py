@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QCheckBox,
+    QComboBox,
 )
 
 from . import ffmpeg_tools as ft
@@ -232,6 +233,43 @@ class MainWindow(QMainWindow):
 
         tabs.addTab(extract_widget, "Extract")
 
+        # Convert tab
+        convert_widget = QWidget()
+        cl = QVBoxLayout(convert_widget)
+
+        crow = QHBoxLayout()
+        self.conv_in_label = QLabel("No subtitle selected")
+        cbtn = QPushButton("Select Subtitle…")
+        cbtn.clicked.connect(self.select_conv_input)
+        crow.addWidget(cbtn)
+        crow.addWidget(self.conv_in_label, 1)
+        cl.addLayout(crow)
+
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("Output format:"))
+        self.conv_format = QComboBox()
+        self.conv_format.addItems(["srt", "ass", "vtt"])
+        self.conv_format.currentTextChanged.connect(self._update_conv_out)
+        frow.addWidget(self.conv_format)
+        frow.addStretch(1)
+        cl.addLayout(frow)
+
+        orow2 = QHBoxLayout()
+        orow2.addWidget(QLabel("Output:"))
+        self.conv_out = QLineEdit()
+        orow2.addWidget(self.conv_out, 1)
+        cobtn = QPushButton("Browse…")
+        cobtn.clicked.connect(self.browse_conv_out)
+        orow2.addWidget(cobtn)
+        cl.addLayout(orow2)
+
+        self.conv_btn = QPushButton("Convert")
+        self.conv_btn.clicked.connect(self.do_convert)
+        cl.addWidget(self.conv_btn)
+        cl.addStretch(1)
+
+        tabs.addTab(convert_widget, "Convert")
+
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setVisible(False)
@@ -245,6 +283,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(work)
 
         self._subtitle_path: str | None = None
+        self._conv_input: str | None = None
 
     # ---- helpers ----
 
@@ -320,10 +359,47 @@ class MainWindow(QMainWindow):
         if d:
             self.extract_dir.setText(d)
 
+    def select_conv_input(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select subtitle", "", "All files (*);;Subtitle files (*.srt *.ass *.ssa *.vtt *.sub)"
+        )
+        if not path:
+            return
+        self._conv_input = path
+        self.conv_in_label.setText(Path(path).name)
+        self._update_conv_out()
+
+    def _update_conv_out(self):
+        if not self._conv_input:
+            return
+        ext = self.conv_format.currentText().strip().lstrip(".")
+        p = Path(self._conv_input)
+        self.conv_out.setText(str(p.parent / f"{p.stem}.{ext}"))
+
+    def browse_conv_out(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Output subtitle", self.conv_out.text(), "Subtitle files (*.srt *.ass *.vtt);;All files (*)"
+        )
+        if path:
+            self.conv_out.setText(path)
+
+    def do_convert(self):
+        if not getattr(self, "_conv_input", None):
+            QMessageBox.warning(self, "No input", "Please select a subtitle file first.")
+            return
+        out = self.conv_out.text().strip()
+        if not out:
+            QMessageBox.warning(self, "No output", "Please specify output path.")
+            return
+        self._run_task(ft.convert_subtitle, self._conv_input, out)
+
     def go_back(self):
         self.video_path = None
         self.subs = []
         self._subtitle_path = None
+        self._conv_input = None
+        self.conv_in_label.setText("No subtitle selected")
+        self.conv_out.setText("")
         self.sub_list.clear()
         self.info_label.setText("")
         self.video_name_label.setText("No video selected")
