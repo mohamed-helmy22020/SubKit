@@ -39,4 +39,4 @@ SubKit uses a modern dark theme with an indigo/violet accent. The UI is built wi
 
 ## Screens
 - **Welcome**: centered 128px icon, title, subtitle, centered "Select Video…" button.
-- **Work**: top bar (back button + video name), info line, tabs (Embed / Extract / Convert), progress bar, log area.
+- **Work**: top bar (back button + video name), info line, tabs (Embed / Extract / Convert / Logs), progress bar with ETA and Cancel button, log area.
