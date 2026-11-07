@@ -119,10 +119,17 @@ class MainWindow(_QMainWindow):
         self.progress.setVisible(False)
         wlayout.addWidget(self.progress)
 
+        # Logs tab
+        logs_widget = QWidget()
+        ll = QVBoxLayout(logs_widget)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMaximumHeight(160)
-        wlayout.addWidget(self.log)
+        ll.addWidget(self.log, 1)
+        clear_btn = QPushButton("Clear")
+        clear_btn.clicked.connect(self.log.clear)
+        ll.addWidget(clear_btn)
+
+        tabs.addTab(logs_widget, "Logs")
 
         self.stack.addWidget(work)
 
