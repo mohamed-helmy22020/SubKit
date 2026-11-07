@@ -75,6 +75,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.info_label)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.setVisible(False)
+        self._splitter = splitter
 
         # --- Embed section ---
         embed_box = QGroupBox("1. Embed subtitles into video")
@@ -183,6 +185,7 @@ class MainWindow(QMainWindow):
             self.sub_list.addItem(item)
         self.embed_btn.setEnabled(True)
         self.extract_btn.setEnabled(bool(self.subs))
+        self._splitter.setVisible(True)
         # default output paths
         p = Path(path)
         self.embed_out.setText(str(p.parent / f"{p.stem}_embedded{p.suffix}"))
