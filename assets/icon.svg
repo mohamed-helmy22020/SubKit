@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="16" y="40" width="224" height="160" rx="20" fill="#1f2937"/>
+  <rect x="16" y="40" width="224" height="160" rx="20" fill="none" stroke="#60a5fa" stroke-width="8"/>
+  <rect x="48" y="150" width="160" height="12" rx="6" fill="#f9fafb"/>
+  <rect x="64" y="172" width="128" height="12" rx="6" fill="#f9fafb"/>
+  <text x="128" y="120" font-family="sans-serif" font-size="72" font-weight="bold" fill="#60a5fa" text-anchor="middle">CC</text>
+</svg>

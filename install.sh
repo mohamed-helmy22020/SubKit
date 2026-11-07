@@ -5,7 +5,8 @@ APP_NAME="SubKit"
 INSTALL_DIR="${HOME}/.local/share/subkit"
 BIN_DIR="${HOME}/.local/bin"
 APPS_DIR="${HOME}/.local/share/applications"
-ICON_NAME="video-x-generic"
+ICONS_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
+ICON_NAME="subkit"
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -13,7 +14,7 @@ echo "Installing ${APP_NAME} to ${INSTALL_DIR} ..."
 
 # Remove previous installation
 rm -rf "${INSTALL_DIR}"
-mkdir -p "${INSTALL_DIR}" "${BIN_DIR}" "${APPS_DIR}"
+mkdir -p "${INSTALL_DIR}" "${BIN_DIR}" "${APPS_DIR}" "${ICONS_DIR}"
 
 # Copy project files (excluding VCS and caches)
 rsync -a --exclude='.git' --exclude='__pycache__' --exclude='*.pyc' \
@@ -36,6 +37,11 @@ cat > "${BIN_DIR}/subkit" <<EOF
 exec "${INSTALL_DIR}/venv/bin/python" "${INSTALL_DIR}/run.py" "\$@"
 EOF
 chmod +x "${BIN_DIR}/subkit"
+
+# Icon
+if [ -f "${INSTALL_DIR}/assets/icon.svg" ]; then
+  cp "${INSTALL_DIR}/assets/icon.svg" "${ICONS_DIR}/subkit.svg"
+fi
 
 # Desktop entry
 cat > "${APPS_DIR}/subkit.desktop" <<EOF
