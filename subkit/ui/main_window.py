@@ -270,6 +270,7 @@ class MainWindow(_QMainWindow):
         if not out:
             QMessageBox.warning(self, "No output", "Please specify output path.")
             return
+        self.log_msg(f"Output: {out}")
         self._run_task(
             ft.embed,
             self.video_path,
@@ -309,6 +310,7 @@ class MainWindow(_QMainWindow):
             self.extract_dir.setText(out_dir)
         fmt = self.extract_format.currentText().strip()
         target = None if fmt == "Original" else fmt
+        self.log_msg(f"Output dir: {out_dir}")
         self._run_task(ft.extract, self.video_path, selected, out_dir, target_format=target)
 
     def do_convert(self):
@@ -319,6 +321,7 @@ class MainWindow(_QMainWindow):
         if not out:
             QMessageBox.warning(self, "No output", "Please specify output path.")
             return
+        self.log_msg(f"Output: {out}")
         self._run_task(ft.convert_subtitle, self._conv_input, out)
 
     def _run_task(self, fn, *args, **kwargs):
