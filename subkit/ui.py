@@ -227,6 +227,14 @@ class MainWindow(QMainWindow):
         drow.addWidget(dbtn)
         xl.addLayout(drow)
 
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("Output format:"))
+        self.extract_format = QComboBox()
+        self.extract_format.addItems(["Original", "srt", "ass", "vtt"])
+        frow.addWidget(self.extract_format)
+        frow.addStretch(1)
+        xl.addLayout(frow)
+
         self.extract_btn = QPushButton("Extract Selected")
         self.extract_btn.clicked.connect(self.do_extract)
         xl.addWidget(self.extract_btn)
@@ -441,7 +449,9 @@ class MainWindow(QMainWindow):
         if not out_dir:
             out_dir = ft.default_extract_dir(self.video_path)
             self.extract_dir.setText(out_dir)
-        self._run_task(ft.extract, self.video_path, selected, out_dir)
+        fmt = self.extract_format.currentText().strip()
+        target = None if fmt == "Original" else fmt
+        self._run_task(ft.extract, self.video_path, selected, out_dir, target_format=target)
 
     def _run_task(self, fn, *args, **kwargs):
         if self.worker and self.worker.isRunning():

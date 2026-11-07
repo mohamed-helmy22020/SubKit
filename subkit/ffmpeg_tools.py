@@ -171,15 +171,31 @@ def _escape_ffmpeg_path(p: str) -> str:
     return p.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
 
+FORMAT_CODEC = {
+    "srt": "srt",
+    "ass": "ass",
+    "vtt": "webvtt",
+}
+
+
 def extract_one(
     video: str,
     stream_index: int,
     codec: str,
     output: str,
-    convert_to_srt: bool = False,
+    target_format: Optional[str] = None,
     on_log: Optional[Callable[[str], None]] = None,
 ) -> int:
-    if convert_to_srt or codec.lower() == "mov_text":
+    if target_format and target_format.lower() in FORMAT_CODEC:
+        scodec = FORMAT_CODEC[target_format.lower()]
+        cmd = [
+            FFMPEG, "-y",
+            "-i", video,
+            "-map", f"0:{stream_index}",
+            "-c:s", scodec,
+            output,
+        ]
+    elif codec.lower() == "mov_text":
         cmd = [
             FFMPEG, "-y",
             "-i", video,
@@ -203,28 +219,35 @@ def extract(
     video: str,
     selected: list[dict],
     out_dir: str,
+    target_format: Optional[str] = None,
     on_log: Optional[Callable[[str], None]] = None,
 ) -> list[tuple[dict, str, int]]:
     os.makedirs(out_dir, exist_ok=True)
     results = []
     stem = Path(video).stem
+    tf = (target_format or "").lower()
+    if tf and tf not in ("original", "orig", ""):
+        ext = tf
+    else:
+        tf = None
+        ext = None
     for i, sub in enumerate(selected):
         codec = sub.get("codec", "unknown")
         lang = sub.get("language") or f"s{i+1}"
-        title = sub.get("title") or ""
         # determine extension
-        if codec.lower() == "mov_text":
-            ext = "srt"
+        if ext:
+            use_ext = ext
+        elif codec.lower() == "mov_text":
+            use_ext = "srt"
         else:
-            ext = ext_for_codec(codec)
+            use_ext = ext_for_codec(codec)
         base = _safe_name(f"{stem}_{lang}")
-        # avoid collisions
-        out_path = os.path.join(out_dir, f"{base}.{ext}")
+        out_path = os.path.join(out_dir, f"{base}.{use_ext}")
         counter = 1
         while os.path.exists(out_path):
-            out_path = os.path.join(out_dir, f"{base}_{counter}.{ext}")
+            out_path = os.path.join(out_dir, f"{base}_{counter}.{use_ext}")
             counter += 1
-        code = extract_one(video, sub["index"], codec, out_path, on_log=on_log)
+        code = extract_one(video, sub["index"], codec, out_path, target_format=tf, on_log=on_log)
         results.append((sub, out_path, code))
     return results
 
