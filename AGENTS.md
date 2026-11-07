@@ -15,14 +15,16 @@ subkit/
 │   ├── embed.py            # embed (soft mux / burn-in)
 │   ├── extract.py          # extract / extract_one
 │   ├── convert.py          # convert_subtitle
-│   └── hwaccel.py          # available_accelerators
+│   ├── hwaccel.py          # available_accelerators
+│   └── style.py            # build_force_style
 ├── ui/                     # PyQt6 interface
 │   ├── main_window.py      # MainWindow
 │   ├── workers.py          # Worker (QThread)
 │   ├── welcome_page.py     # WelcomePage
 │   ├── embed_tab.py        # EmbedTab
 │   ├── extract_tab.py      # ExtractTab
-│   └── convert_tab.py      # ConvertTab
+│   ├── convert_tab.py      # ConvertTab
+│   └── style_tab.py        # StyleTab
 ├── ffmpeg_tools.py         # backward-compat shim -> subkit.ffmpeg
 └── ui.py                   # removed; package is subkit.ui
 ```
