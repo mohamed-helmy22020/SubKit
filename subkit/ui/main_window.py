@@ -158,6 +158,22 @@ class MainWindow(_QMainWindow):
         self._current_outputs = []
         self._cancelled = False
 
+    def closeEvent(self, event):
+        if self.worker and self.worker.isRunning():
+            from PyQt6.QtWidgets import QMessageBox
+            reply = QMessageBox.question(
+                self, "Task running",
+                "A task is running. Cancel it and exit?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
+            self._cancelled = True
+            self.worker.cancel()
+            self.worker.wait(10000)
+        event.accept()
+
     def _icon_path(self):
         candidates = [
             Path.home() / ".local/share/icons/hicolor/256x256/apps/subkit.png",
@@ -297,6 +313,18 @@ class MainWindow(_QMainWindow):
             self.conv_out.setText(path)
 
     def go_back(self):
+        if self.worker and self.worker.isRunning():
+            from PyQt6.QtWidgets import QMessageBox
+            reply = QMessageBox.question(
+                self, "Task running",
+                "A task is running. Cancel it and go back?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+            self._cancelled = True
+            self.worker.cancel()
+            self.worker.wait(10000)
         self.back_btn.setEnabled(False)
         # keep the selected video so the user can return to the tabs screen
         self.stack.setCurrentIndex(0)
@@ -405,6 +433,8 @@ class MainWindow(_QMainWindow):
         if self.worker and self.worker.isRunning():
             self._cancelled = True
             self.worker.cancel()
+            self.cancel_btn.setText("Cancelling…")
+            self.cancel_btn.setEnabled(False)
             self.log_msg("Cancelling…")
 
     def _on_progress(self, current, total):
@@ -425,6 +455,7 @@ class MainWindow(_QMainWindow):
         self.progress.setVisible(False)
         self.eta_label.setText("")
         self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("Cancel")
         if self._cancelled:
             for p in self._current_outputs:
                 try:
