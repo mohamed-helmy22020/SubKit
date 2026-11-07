@@ -60,7 +60,55 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         self.setCentralWidget(central)
+        central.setObjectName("central")
         root = QVBoxLayout(central)
+
+        self.setStyleSheet(
+            """
+            QWidget#central { background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 #0f172a, stop:1 #1e1b4b); color: #f1f5f9; }
+            QLabel { color: #f1f5f9; }
+            QPushButton {
+                background: #6366f1;
+                color: #ffffff;
+                border: none;
+                border-radius: 10px;
+                padding: 8px 18px;
+                font-weight: 600;
+            }
+            QPushButton:hover { background: #818cf8; }
+            QPushButton:pressed { background: #4f46e5; }
+            QPushButton:disabled { background: #334155; color: #64748b; }
+            QLineEdit, QTextEdit, QListWidget {
+                background: #1e293b;
+                color: #f1f5f9;
+                border: 1px solid #334155;
+                border-radius: 8px;
+                padding: 6px;
+            }
+            QLineEdit:focus, QTextEdit:focus, QListWidget:focus { border: 1px solid #818cf8; }
+            QTabWidget::pane { border: 1px solid #334155; border-radius: 8px; background: #1e293b; }
+            QTabBar::tab {
+                background: #334155;
+                color: #cbd5e1;
+                padding: 8px 16px;
+                border-top-left-radius: 8px;
+                border-top-right-radius: 8px;
+                margin-right: 4px;
+            }
+            QTabBar::tab:selected { background: #6366f1; color: #ffffff; }
+            QProgressBar {
+                background: #1e293b;
+                border: 1px solid #334155;
+                border-radius: 6px;
+                text-align: center;
+                color: #f1f5f9;
+            }
+            QProgressBar::chunk { background: #6366f1; border-radius: 5px; }
+            QCheckBox { color: #f1f5f9; }
+            QGroupBox { border: 1px solid #334155; border-radius: 8px; margin-top: 8px; padding: 8px; }
+            QGroupBox::title { color: #a5b4fc; }
+            """
+        )
 
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
