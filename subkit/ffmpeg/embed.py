@@ -25,7 +25,7 @@ def embed(
     info = video_info(video)
     duration = info.get("duration") or None
     if burn:
-        sub_filter = f"subtitles={escape_ffmpeg_path(subtitle)}"
+        sub_filter = f"subtitles='{escape_ffmpeg_path(subtitle)}'"
         hw = (hw_accel or "cpu").lower()
         if hw == "vaapi":
             cmd = [
