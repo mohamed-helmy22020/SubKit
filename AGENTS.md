@@ -41,6 +41,10 @@ python3 -m subkit
 
 ## Conventions
 - Keep ffmpeg calls in `subkit/ffmpeg/`, UI in `subkit/ui/`.
+- **Split code as small as possible**: one responsibility per module/file; avoid large multi-purpose files. Prefer small, focused modules over big ones.
+- When adding a feature, create a new small module rather than appending to an existing large one.
+- UI widgets/tabs/pages each live in their own file under `subkit/ui/`.
+- ffmpeg operations each live in their own file under `subkit/ffmpeg/`.
 - Long-running ffmpeg work runs in `Worker` (QThread) to keep UI responsive; log via `on_log` callback.
 - Default extract output dir = `<video_dir>/<video_stem>/` (folder named after the video, next to it).
 - Soft embed by default; "Burn in" checkbox hardcodes via subtitles filter.
