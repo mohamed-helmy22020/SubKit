@@ -14,7 +14,8 @@ subkit/
 │   ├── probe.py            # video_info, list_subtitles
 │   ├── embed.py            # embed (soft mux / burn-in)
 │   ├── extract.py          # extract / extract_one
-│   └── convert.py          # convert_subtitle
+│   ├── convert.py          # convert_subtitle
+│   └── hwaccel.py          # available_accelerators
 ├── ui/                     # PyQt6 interface
 │   ├── main_window.py      # MainWindow
 │   ├── workers.py          # Worker (QThread)
