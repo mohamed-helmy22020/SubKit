@@ -105,6 +105,7 @@ class MainWindow(_QMainWindow):
         self.title_edit = self.embed_tab.title_edit
         self.embed_btn = self.embed_tab.embed_btn
         self.hw_accel = self.embed_tab.hw_accel
+        self.crf_edit = self.embed_tab.crf_edit
 
         self.sub_list = self.extract_tab.sub_list
         self.extract_dir = self.extract_tab.extract_dir
@@ -280,6 +281,7 @@ class MainWindow(_QMainWindow):
             language=self.lang_edit.text().strip() or None,
             title=self.title_edit.text().strip() or None,
             hw_accel=self._hw_accel_key(),
+            crf=self._crf_value(),
         )
 
     def _hw_accel_key(self):
@@ -291,6 +293,12 @@ class MainWindow(_QMainWindow):
         if text.startswith("Intel"):
             return "vaapi"
         return "cpu"
+
+    def _crf_value(self):
+        try:
+            return int(self.crf_edit.text().strip())
+        except (ValueError, AttributeError):
+            return 23
 
     def do_extract(self):
         if not self.video_path:

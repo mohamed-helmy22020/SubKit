@@ -18,6 +18,7 @@ def embed(
     language: Optional[str] = None,
     title: Optional[str] = None,
     hw_accel: str = "cpu",
+    crf: int = 23,
     on_log: Optional[Callable[[str], None]] = None,
     on_progress: Optional[Callable[[float, Optional[float]], None]] = None,
     cancel_event=None,
@@ -34,6 +35,7 @@ def embed(
                 "-i", video,
                 "-vf", f"{sub_filter},format=nv12,hwupload",
                 "-c:v", "h264_vaapi",
+                "-qp", str(crf),
                 "-c:a", "copy",
                 output,
             ]
@@ -45,9 +47,11 @@ def embed(
                 "-c:a", "copy",
             ]
             if hw == "nvenc":
-                cmd += ["-c:v", "h264_nvenc"]
+                cmd += ["-c:v", "h264_nvenc", "-cq", str(crf)]
             elif hw == "videotoolbox":
                 cmd += ["-c:v", "h264_videotoolbox"]
+            else:
+                cmd += ["-crf", str(crf)]
             cmd.append(output)
     else:
         ext = Path(output).suffix.lower().lstrip(".")

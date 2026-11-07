@@ -60,6 +60,14 @@ class EmbedTab(QWidget):
         hrow.addWidget(self.hw_accel, 1)
         layout.addLayout(hrow)
 
+        qrow = QHBoxLayout()
+        qrow.addWidget(QLabel("Quality (CRF, burn only):"))
+        self.crf_edit = QLineEdit("23")
+        self.crf_edit.setMaximumWidth(60)
+        qrow.addWidget(self.crf_edit)
+        qrow.addStretch(1)
+        layout.addLayout(qrow)
+
         self.embed_btn = QPushButton("Embed")
         self.embed_btn.clicked.connect(main.do_embed)
         layout.addWidget(self.embed_btn)
