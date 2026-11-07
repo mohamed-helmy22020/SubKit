@@ -1,0 +1,2 @@
+PyQt6>=6.5
+# System dependency: ffmpeg (with ffprobe) must be installed and on PATH.
