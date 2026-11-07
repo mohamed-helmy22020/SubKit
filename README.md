@@ -6,6 +6,7 @@ Desktop application to embed subtitles into videos or extract embedded subtitle 
 
 - **Embed** a subtitle file into a video (soft-mux or burn-in).
 - **Extract** selected embedded subtitle streams to files.
+- **Convert** between SRT, ASS, and VTT subtitle formats.
 - Detects and lists all embedded subtitle streams with codec, language, and title.
 - Defaults extract output to a folder named after the video, next to the video.
 - GUI built with PyQt6; long-running operations stay responsive.
