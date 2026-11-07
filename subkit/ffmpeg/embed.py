@@ -72,9 +72,10 @@ def embed(
         if title:
             cmd += ["-metadata:s:s:0", f"title={title}"]
         cmd.append(output)
-    code, _ = run(cmd, on_log=on_log, on_progress=on_progress, cancel_event=cancel_event, duration=duration)
+    code, out = run(cmd, on_log=on_log, on_progress=on_progress, cancel_event=cancel_event, duration=duration)
     if cancel_event is not None and cancel_event.is_set():
         raise RuntimeError("Cancelled")
     if code != 0:
-        raise RuntimeError(f"ffmpeg failed with exit code {code}")
+        tail = "\n".join((out or "").strip().splitlines()[-15:])
+        raise RuntimeError(f"ffmpeg failed with exit code {code}\nCMD: {' '.join(cmd)}\n{tail}")
     return output

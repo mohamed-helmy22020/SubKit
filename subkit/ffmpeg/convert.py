@@ -15,9 +15,10 @@ def convert_subtitle(
     cancel_event=None,
 ) -> int:
     cmd = [FFMPEG, "-y", "-i", input_path, output_path]
-    code, _ = run(cmd, on_log=on_log, on_progress=on_progress, cancel_event=cancel_event, duration=None)
+    code, out = run(cmd, on_log=on_log, on_progress=on_progress, cancel_event=cancel_event, duration=None)
     if cancel_event is not None and cancel_event.is_set():
         raise RuntimeError("Cancelled")
     if code != 0:
-        raise RuntimeError(f"ffmpeg failed with exit code {code}")
+        tail = "\n".join((out or "").strip().splitlines()[-15:])
+        raise RuntimeError(f"ffmpeg failed with exit code {code}\n{tail}")
     return output_path
