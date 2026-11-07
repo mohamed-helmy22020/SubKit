@@ -281,7 +281,7 @@ class MainWindow(QMainWindow):
             info = ft.video_info(path)
             self.info_label.setText(
                 f"Format: {info['format']} | {info['width']}x{info['height']} | "
-                f"codec: {info['video_codec']} | duration: {info['duration']:.1f}s"
+                f"codec: {info['video_codec']} | duration: {ft.format_duration(info['duration'])}"
             )
         except Exception as e:
             self.info_label.setText(f"Probe error: {e}")
@@ -304,7 +304,7 @@ class MainWindow(QMainWindow):
 
     def select_subtitle(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select subtitle", "", "Subtitle files (*.srt *.ass *.ssa *.vtt *.sub);;All files (*)"
+            self, "Select subtitle", "", "All files (*);;Subtitle files (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.txt)"
         )
         if path:
             self.sub_label.setText(path)

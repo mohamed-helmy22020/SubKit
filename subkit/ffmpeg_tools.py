@@ -46,6 +46,15 @@ def probe(path: str) -> dict:
     return json.loads(result.stdout or "{}")
 
 
+def format_duration(seconds: float) -> str:
+    seconds = max(0, int(seconds or 0))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    if h:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m}:{s:02d}"
+
+
 def video_info(path: str) -> dict:
     data = probe(path)
     streams = data.get("streams", [])
