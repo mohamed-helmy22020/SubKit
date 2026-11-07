@@ -207,7 +207,6 @@ class MainWindow(_QMainWindow):
         self._recent.insert(0, path)
         self._recent = self._recent[:3]
         self._save_recent()
-        self.welcome_page.set_recent(self._recent)
 
     def select_video(self):
         from PyQt6.QtWidgets import QFileDialog
@@ -301,6 +300,7 @@ class MainWindow(_QMainWindow):
         self.back_btn.setEnabled(False)
         # keep the selected video so the user can return to the tabs screen
         self.stack.setCurrentIndex(0)
+        self.welcome_page.set_recent(self._recent)
         if self.video_path:
             self.welcome_page.continue_btn.setVisible(True)
             self.welcome_page.continue_btn.setText(f"Continue with {Path(self.video_path).name}")

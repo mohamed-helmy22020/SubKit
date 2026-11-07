@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 class WelcomePage(QWidget):
     def __init__(self, main):
         super().__init__()
+        self.main = main
         layout = QVBoxLayout(self)
         layout.addStretch(1)
 
