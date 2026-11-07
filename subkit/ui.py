@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
     QFileDialog,
     QGroupBox,
@@ -18,12 +19,12 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
-    QSplitter,
+    QStackedWidget,
+    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
     QCheckBox,
-    QComboBox,
 )
 
 from . import ffmpeg_tools as ft
@@ -51,7 +52,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("SubKit - Subtitle Embed / Extract")
-        self.resize(900, 700)
+        self.resize(820, 640)
 
         self.video_path: str | None = None
         self.subs: list[dict] = []
@@ -59,32 +60,75 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         self.setCentralWidget(central)
-        layout = QVBoxLayout(central)
+        root = QVBoxLayout(central)
 
-        # --- Video selection ---
-        vrow = QHBoxLayout()
-        self.video_label = QLabel("No video selected")
-        self.video_label.setWordWrap(True)
-        vbtn = QPushButton("Select Video…")
-        vbtn.clicked.connect(self.select_video)
-        vrow.addWidget(vbtn)
-        vrow.addWidget(self.video_label, 1)
-        layout.addLayout(vrow)
+        self.stack = QStackedWidget()
+        root.addWidget(self.stack, 1)
+
+        # ---- Welcome page ----
+        welcome = QWidget()
+        wl = QVBoxLayout(welcome)
+        wl.addStretch(1)
+
+        icon_label = QLabel()
+        icon_path = self._icon_path()
+        if icon_path and icon_path.exists():
+            pix = QPixmap(str(icon_path))
+            if not pix.isNull():
+                icon_label.setPixmap(pix.scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        wl.addWidget(icon_label)
+
+        title = QLabel("SubKit")
+        title.setStyleSheet("font-size: 32px; font-weight: bold;")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        wl.addWidget(title)
+
+        subtitle = QLabel("Embed or extract subtitles in videos")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        wl.addWidget(subtitle)
+
+        wl.addSpacing(20)
+        sel_btn = QPushButton("Select Video…")
+        sel_btn.setMinimumWidth(200)
+        sel_btn.clicked.connect(self.select_video)
+        brow = QHBoxLayout()
+        brow.addStretch(1)
+        brow.addWidget(sel_btn)
+        brow.addStretch(1)
+        wl.addLayout(brow)
+
+        wl.addStretch(2)
+        self.stack.addWidget(welcome)
+
+        # ---- Work page ----
+        work = QWidget()
+        wlayout = QVBoxLayout(work)
+
+        top = QHBoxLayout()
+        back_btn = QPushButton("← Back")
+        back_btn.clicked.connect(self.go_back)
+        top.addWidget(back_btn)
+        self.video_name_label = QLabel("No video selected")
+        self.video_name_label.setWordWrap(True)
+        top.addWidget(self.video_name_label, 1)
+        wlayout.addLayout(top)
 
         self.info_label = QLabel("")
-        layout.addWidget(self.info_label)
+        wlayout.addWidget(self.info_label)
 
-        splitter = QSplitter(Qt.Orientation.Vertical)
-        splitter.setVisible(False)
-        self._splitter = splitter
+        tabs = QTabWidget()
+        wlayout.addWidget(tabs, 1)
 
-        # --- Embed section ---
-        embed_box = QGroupBox("1. Embed subtitles into video")
-        el = QVBoxLayout(embed_box)
+        # Embed tab
+        embed_widget = QWidget()
+        el = QVBoxLayout(embed_widget)
 
         srow = QHBoxLayout()
         self.sub_label = QLabel("No subtitle selected (optional)")
-        srow.addWidget(QPushButton("Select Subtitle…", clicked=self.select_subtitle))
+        sbtn = QPushButton("Select Subtitle…")
+        sbtn.clicked.connect(self.select_subtitle)
+        srow.addWidget(sbtn)
         srow.addWidget(self.sub_label, 1)
         el.addLayout(srow)
 
@@ -111,14 +155,14 @@ class MainWindow(QMainWindow):
 
         self.embed_btn = QPushButton("Embed")
         self.embed_btn.clicked.connect(self.do_embed)
-        self.embed_btn.setEnabled(False)
         el.addWidget(self.embed_btn)
+        el.addStretch(1)
 
-        splitter.addWidget(embed_box)
+        tabs.addTab(embed_widget, "Embed")
 
-        # --- Extract section ---
-        extract_box = QGroupBox("2. Extract embedded subtitles")
-        xl = QVBoxLayout(extract_box)
+        # Extract tab
+        extract_widget = QWidget()
+        xl = QVBoxLayout(extract_widget)
 
         self.sub_list = QListWidget()
         self.sub_list.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
@@ -136,22 +180,41 @@ class MainWindow(QMainWindow):
 
         self.extract_btn = QPushButton("Extract Selected")
         self.extract_btn.clicked.connect(self.do_extract)
-        self.extract_btn.setEnabled(False)
         xl.addWidget(self.extract_btn)
 
-        splitter.addWidget(extract_box)
-
-        layout.addWidget(splitter, 1)
+        tabs.addTab(extract_widget, "Extract")
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setVisible(False)
-        layout.addWidget(self.progress)
+        wlayout.addWidget(self.progress)
 
         self.log = QTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMaximumHeight(180)
-        layout.addWidget(self.log)
+        self.log.setMaximumHeight(160)
+        wlayout.addWidget(self.log)
+
+        self.stack.addWidget(work)
+
+        self._subtitle_path: str | None = None
+
+    # ---- helpers ----
+
+    def _icon_path(self) -> Path | None:
+        # Try installed location first, then source tree.
+        candidates = [
+            Path.home() / ".local/share/icons/hicolor/256x256/apps/subkit.png",
+            Path(__file__).resolve().parent.parent / "assets" / "icon.svg",
+            Path(__file__).resolve().parent.parent / "assets" / "icons" / "256x256.png",
+        ]
+        for c in candidates:
+            if c.exists():
+                return c
+        return None
+
+    @property
+    def subtitle_path(self) -> str | None:
+        return self._subtitle_path
 
     # ---- actions ----
 
@@ -165,7 +228,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         self.video_path = path
-        self.video_label.setText(path)
+        self.video_name_label.setText(Path(path).name)
         try:
             info = ft.video_info(path)
             self.info_label.setText(
@@ -185,12 +248,11 @@ class MainWindow(QMainWindow):
             self.sub_list.addItem(item)
         self.embed_btn.setEnabled(True)
         self.extract_btn.setEnabled(bool(self.subs))
-        self._splitter.setVisible(True)
-        # default output paths
         p = Path(path)
         self.embed_out.setText(str(p.parent / f"{p.stem}_embedded{p.suffix}"))
         self.extract_dir.setText(ft.default_extract_dir(path))
         self.log_msg(f"Selected video: {path} ({len(self.subs)} subtitle stream(s))")
+        self.stack.setCurrentIndex(1)
 
     def select_subtitle(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -199,10 +261,6 @@ class MainWindow(QMainWindow):
         if path:
             self.sub_label.setText(path)
             self._subtitle_path = path
-
-    @property
-    def subtitle_path(self) -> str | None:
-        return getattr(self, "_subtitle_path", None)
 
     def browse_embed_out(self):
         path, _ = QFileDialog.getSaveFileName(self, "Output video", self.embed_out.text(), "Video files (*.mkv *.mp4 *.mov *.webm);;All files (*)")
@@ -213,6 +271,15 @@ class MainWindow(QMainWindow):
         d = QFileDialog.getExistingDirectory(self, "Output directory", self.extract_dir.text())
         if d:
             self.extract_dir.setText(d)
+
+    def go_back(self):
+        self.video_path = None
+        self.subs = []
+        self._subtitle_path = None
+        self.sub_list.clear()
+        self.info_label.setText("")
+        self.video_name_label.setText("No video selected")
+        self.stack.setCurrentIndex(0)
 
     def do_embed(self):
         if not self.video_path:
