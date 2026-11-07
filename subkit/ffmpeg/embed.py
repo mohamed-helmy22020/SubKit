@@ -43,6 +43,8 @@ def embed(
                 "-vaapi_device", "/dev/dri/renderD128",
                 "-i", video,
                 "-vf", f"{sub_filter},format=nv12,hwupload",
+                "-map", "0:v",
+                "-map", "0:a",
                 "-c:v", "h264_vaapi",
                 "-qp", str(crf),
                 "-c:a", "copy",
@@ -53,6 +55,8 @@ def embed(
                 FFMPEG, "-y",
                 "-i", video,
                 "-vf", sub_filter,
+                "-map", "0:v",
+                "-map", "0:a",
                 "-c:a", "copy",
             ]
             if hw == "nvenc":
