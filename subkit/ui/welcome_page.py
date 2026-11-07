@@ -62,4 +62,29 @@ class WelcomePage(QWidget):
         crow.addStretch(1)
         layout.addLayout(crow)
 
+        layout.addSpacing(10)
+        self.recent_label = QLabel("Recent videos:")
+        self.recent_label.setVisible(False)
+        layout.addWidget(self.recent_label)
+        self.recent_container = QVBoxLayout()
+        layout.addLayout(self.recent_container)
+
         layout.addStretch(2)
+
+    def set_recent(self, paths):
+        # clear
+        while self.recent_container.count():
+            item = self.recent_container.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        if not paths:
+            self.recent_label.setVisible(False)
+            return
+        self.recent_label.setVisible(True)
+        for p in paths:
+            from pathlib import Path
+            btn = QPushButton(Path(p).name)
+            btn.setToolTip(p)
+            btn.clicked.connect(lambda checked=False, path=p: self.main.select_video_path(path))
+            self.recent_container.addWidget(btn)

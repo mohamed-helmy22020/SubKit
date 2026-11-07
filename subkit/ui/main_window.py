@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from pathlib import Path
@@ -73,6 +74,8 @@ class MainWindow(_QMainWindow):
 
         self.welcome_page = WelcomePage(self)
         self.stack.addWidget(self.welcome_page)
+        self._recent = self._load_recent()
+        self.welcome_page.set_recent(self._recent)
 
         work = QWidget()
         wlayout = QVBoxLayout(work)
@@ -178,6 +181,34 @@ class MainWindow(_QMainWindow):
             self.back_btn.setEnabled(True)
             self.stack.setCurrentIndex(1)
 
+    def _recent_path(self):
+        d = Path.home() / ".config" / "subkit"
+        d.mkdir(parents=True, exist_ok=True)
+        return d / "recent.json"
+
+    def _load_recent(self):
+        try:
+            data = json.loads(self._recent_path().read_text())
+            if isinstance(data, list):
+                return [p for p in data if isinstance(p, str)][:3]
+        except Exception:
+            pass
+        return []
+
+    def _save_recent(self):
+        try:
+            self._recent_path().write_text(json.dumps(self._recent))
+        except Exception:
+            pass
+
+    def _add_recent(self, path):
+        if path in self._recent:
+            self._recent.remove(path)
+        self._recent.insert(0, path)
+        self._recent = self._recent[:3]
+        self._save_recent()
+        self.welcome_page.set_recent(self._recent)
+
     def select_video(self):
         from PyQt6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
@@ -185,6 +216,9 @@ class MainWindow(_QMainWindow):
         )
         if not path:
             return
+        self.select_video_path(path)
+
+    def select_video_path(self, path: str):
         self.video_path = path
         self.video_name_label.setText(Path(path).name)
         try:
@@ -213,12 +247,13 @@ class MainWindow(_QMainWindow):
         self.extract_dir.setText(ft.default_extract_dir(path))
         self.log_msg(f"Selected video: {path} ({len(self.subs)} subtitle stream(s))")
         self.back_btn.setEnabled(True)
+        self._add_recent(path)
         self.stack.setCurrentIndex(1)
 
     def select_subtitle(self):
         from PyQt6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select subtitle", "", "All files (*);;Subtitle files (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.txt)"
+            self, "Select subtitle", "", "Subtitle files (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.txt);;All files (*)"
         )
         if path:
             self.sub_label.setText(path)
@@ -239,7 +274,7 @@ class MainWindow(_QMainWindow):
     def select_conv_input(self):
         from PyQt6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select subtitle", "", "All files (*);;Subtitle files (*.srt *.ass *.ssa *.vtt *.sub)"
+            self, "Select subtitle", "", "Subtitle files (*.srt *.ass *.ssa *.vtt *.sub);;All files (*)"
         )
         if not path:
             return
@@ -355,7 +390,6 @@ class MainWindow(_QMainWindow):
         self._cancel_event = threading.Event()
         self._op_start = time.time()
         self._cancelled = False
-        self._current_outputs = []
         self.progress.setVisible(True)
         self.progress.setValue(0)
         self.eta_label.setText("")
