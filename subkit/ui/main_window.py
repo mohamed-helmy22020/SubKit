@@ -441,7 +441,7 @@ class MainWindow(_QMainWindow):
             self.start_batch_extract(folder)
 
     def start_batch_extract(self, folder: str):
-        self.batch_page.start(folder)
+        self.batch_page.prepare(folder)
         self.stack.setCurrentWidget(self.batch_page)
 
     def select_video_path(self, path: str):

@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QProgressBar,
@@ -64,8 +63,21 @@ class BatchPage(QWidget):
         self.eta_label = QLabel("")
         pl.addWidget(self.eta_label)
 
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("Subtitle format:"))
+        self.format_combo = QComboBox()
+        self.format_combo.addItems(["Original", "srt", "ass", "vtt"])
+        frow.addWidget(self.format_combo)
+        frow.addStretch(1)
+        pl.addLayout(frow)
+
         row = QHBoxLayout()
+        self.start_btn = QPushButton("Start")
+        self.start_btn.setEnabled(False)
+        self.start_btn.clicked.connect(self.start_extraction)
+        row.addWidget(self.start_btn)
         self.stop_btn = QPushButton("Stop")
+        self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
         row.addWidget(self.stop_btn)
         self.continue_btn = QPushButton("Continue")
@@ -73,7 +85,7 @@ class BatchPage(QWidget):
         self.continue_btn.clicked.connect(self.continue_)
         row.addWidget(self.continue_btn)
         row.addStretch(1)
-        self.back_btn = QPushButton("Back to Welcome")
+        self.back_btn = QPushButton("← Back")
         self.back_btn.clicked.connect(self.back)
         row.addWidget(self.back_btn)
         pl.addLayout(row)
@@ -91,14 +103,15 @@ class BatchPage(QWidget):
         ll.addWidget(clear_btn)
         self.tabs.addTab(logs_widget, "Logs")
 
-    def start(self, folder: str):
+    def prepare(self, folder: str):
+        """Set up a batch run but wait for the user to press Start."""
         if self.worker and self.worker.isRunning():
             self.worker.cancel()
             self.worker.wait(5000)
 
         self.folder = folder
         self.folder_label.setText(f"Folder: {folder}")
-        self.title.setText("Batch Extract")
+        self.title.setText("Batch Extract — ready")
         self.log.clear()
         self.overall_bar.setRange(0, 1)
         self.overall_bar.setValue(0)
@@ -106,14 +119,46 @@ class BatchPage(QWidget):
         self.current_label.setText("Current video: waiting…")
         self.overall_label.setText("Videos: 0/0")
         self.eta_label.setText("")
+        self._start_time = None
+        self._total_videos = 0
+        self._done_videos = 0
+        self.format_combo.setEnabled(True)
+        self.start_btn.setText("Start")
+        self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        self.continue_btn.setEnabled(False)
+        self.back_btn.setEnabled(True)
+        self.tabs.setCurrentIndex(0)
+
+    # Backwards-compatible name; does not auto-start.
+    def start(self, folder: str):
+        self.prepare(folder)
+
+    def start_extraction(self):
+        if not getattr(self, "folder", None):
+            return
+        if self.worker and self.worker.isRunning():
+            return
+
+        fmt = self.format_combo.currentText().strip()
+        target_format = None if fmt == "Original" else fmt
+
+        self.title.setText("Batch Extract")
         self._start_time = time.time()
         self._total_videos = 0
         self._done_videos = 0
+        self.overall_bar.setRange(0, 1)
+        self.overall_bar.setValue(0)
+        self.current_bar.setValue(0)
+        self.current_label.setText("Current video: waiting…")
+        self.overall_label.setText("Videos: 0/0")
+        self.eta_label.setText("")
+        self.format_combo.setEnabled(False)
+        self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.continue_btn.setEnabled(False)
-        self.back_btn.setEnabled(True)
 
-        self.worker = BatchExtractWorker(folder)
+        self.worker = BatchExtractWorker(self.folder, target_format=target_format)
         self.worker.log.connect(self._on_log)
         self.worker.overall.connect(self._on_overall)
         self.worker.current.connect(self._on_current)
@@ -147,6 +192,9 @@ class BatchPage(QWidget):
         status, payload = result
         self.stop_btn.setEnabled(False)
         self.continue_btn.setEnabled(False)
+        self.format_combo.setEnabled(True)
+        self.start_btn.setText("Start again")
+        self.start_btn.setEnabled(True)
         if status == "err":
             self._on_log(f"ERROR: {payload}")
             self.title.setText("Batch Extract — failed")
@@ -179,7 +227,18 @@ class BatchPage(QWidget):
             self.worker.wait(10000)
 
     def back(self):
-        self.cancel_and_wait()
+        if self.worker and self.worker.isRunning():
+            from PyQt6.QtWidgets import QMessageBox
+
+            reply = QMessageBox.question(
+                self,
+                "Task running",
+                "A task is running. Cancel it and go back?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+            self.cancel_and_wait()
         self.main.stack.setCurrentWidget(self.main.welcome_page)
 
     @staticmethod
