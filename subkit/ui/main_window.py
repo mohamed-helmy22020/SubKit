@@ -443,7 +443,7 @@ class MainWindow(_QMainWindow):
             from PyQt6.QtCore import Qt
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, s)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsDragEnabled)
             item.setCheckState(Qt.CheckState.Checked)
             self.sub_list.addItem(item)
         self.embed_btn.setEnabled(True)

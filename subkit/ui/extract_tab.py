@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import tempfile
+
 from .dnd import paths_from_mime, has_supported
+from .subtitle_list import SubtitleListWidget
+from .. import ffmpeg as ft
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
     QPushButton,
     QComboBox,
     QVBoxLayout,
@@ -22,9 +27,8 @@ class ExtractTab(QWidget):
         self.setAcceptDrops(True)
         layout = QVBoxLayout(self)
 
-        self.sub_list = QListWidget()
-        self.sub_list.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
-        layout.addWidget(QLabel("Embedded subtitle streams (select to extract):"))
+        self.sub_list = SubtitleListWidget(self)
+        layout.addWidget(QLabel("Embedded subtitle streams (select or drag out to extract):"))
         layout.addWidget(self.sub_list, 1)
 
         drow = QHBoxLayout()
@@ -47,6 +51,43 @@ class ExtractTab(QWidget):
         self.extract_btn = QPushButton("Extract Selected")
         self.extract_btn.clicked.connect(main.do_extract)
         layout.addWidget(self.extract_btn)
+
+    def extract_for_drag(self, items) -> list[str]:
+        """Extract the given list items to temp files and return their paths."""
+        if not getattr(self.main, "video_path", None):
+            return []
+        selected = []
+        for item in items:
+            sub = item.data(Qt.ItemDataRole.UserRole)
+            if sub:
+                selected.append(sub)
+        if not selected:
+            return []
+
+        fmt = self.extract_format.currentText().strip()
+        target_format = None if fmt == "Original" else fmt
+        out_dir = tempfile.mkdtemp(prefix="subkit-drag-")
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.main.log_msg(f"Extracting {len(selected)} stream(s) for drag…")
+            results = ft.extract(
+                self.main.video_path,
+                selected,
+                out_dir,
+                target_format=target_format,
+                on_log=self.main.log_msg,
+            )
+        except Exception as exc:
+            self.main.log_msg(f"Drag extraction failed: {exc}")
+            return []
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        paths = [path for _sub, path, code in results if code == 0]
+        if not paths:
+            self.main.log_msg("Drag extraction produced no files.")
+        return paths
 
     def _set_drag_hover(self, on: bool):
         self.setProperty("dragHover", on)
