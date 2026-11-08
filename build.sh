@@ -21,7 +21,7 @@ rm -rf "${BUILD_DIR}" "${DIST_DIR}"
 mkdir -p "${BUILD_DIR}" "${DIST_DIR}"
 
 echo "Building with PyInstaller..."
-"${VENV}/bin/pyinstaller" --noconfirm --clean --windowed \
+"${VENV}/bin/pyinstaller" --noconfirm --clean --windowed --onefile \
     --name SubKit \
     --icon "${ROOT}/assets/icons/256x256.png" \
     --add-data "${ROOT}/assets:assets" \
@@ -116,6 +116,7 @@ EOF
         cp "${DIST_DIR}/SubKit" "${APPDIR}/usr/bin/SubKit"
         chmod +x "${APPDIR}/usr/bin/SubKit"
         cp "${ROOT}/assets/icons/256x256.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/subkit.png"
+        cp "${ROOT}/assets/icons/256x256.png" "${APPDIR}/subkit.png"
         cat > "${APPDIR}/usr/share/applications/subkit.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -133,7 +134,7 @@ EOF
         if [ "$(uname -s)" = "Linux" ]; then
             if command -v wine >/dev/null 2>&1; then
                 echo "Building Windows .exe via wine..."
-                wine "${VENV}/bin/pyinstaller" --noconfirm --clean --windowed \
+                wine "${VENV}/bin/pyinstaller" --noconfirm --clean --windowed --onefile \
                     --name SubKit \
                     --icon "${ROOT}/assets/icons/256x256.png" \
                     --add-data "${ROOT}/assets;assets" \
