@@ -37,10 +37,8 @@ from PyQt6.QtWidgets import QMainWindow as _QMainWindow
 
 class _DropOverlay(QWidget):
     def __init__(self, parent):
-        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        super().__init__(parent)
         self.main = parent
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAcceptDrops(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -233,7 +231,7 @@ class MainWindow(_QMainWindow):
 
     def show_drop_overlay(self):
         if getattr(self, "_drop_overlay", None) is not None:
-            self._drop_overlay.setGeometry(self.geometry())
+            self._drop_overlay.setGeometry(self.rect())
             self._drop_overlay.raise_()
             self._drop_overlay.show()
 
@@ -244,12 +242,12 @@ class MainWindow(_QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if getattr(self, "_drop_overlay", None) is not None and self._drop_overlay.isVisible():
-            self._drop_overlay.setGeometry(self.geometry())
+            self._drop_overlay.setGeometry(self.rect())
 
     def moveEvent(self, event):
         super().moveEvent(event)
         if getattr(self, "_drop_overlay", None) is not None and self._drop_overlay.isVisible():
-            self._drop_overlay.setGeometry(self.geometry())
+            self._drop_overlay.setGeometry(self.rect())
 
     def dragEnterEvent(self, event):
         paths = paths_from_mime(event.mimeData())
