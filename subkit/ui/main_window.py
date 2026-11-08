@@ -28,10 +28,68 @@ from .embed_tab import EmbedTab
 from .extract_tab import ExtractTab
 from .convert_tab import ConvertTab
 from .style_tab import StyleTab
+from .dnd import paths_from_mime, has_supported, is_video_file, is_subtitle_file
 from .. import ffmpeg as ft
 
 
 from PyQt6.QtWidgets import QMainWindow as _QMainWindow
+
+
+class _DropOverlay(QWidget):
+    def __init__(self, parent):
+        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        self.main = parent
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self.setAcceptDrops(True)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        label = QLabel("Drop files to add")
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setStyleSheet(
+            "color: #f1f5f9; font-size: 22px; font-weight: 700;"
+            "background: transparent; border: none;"
+        )
+        layout.addWidget(label)
+        self.hide()
+
+    def paintEvent(self, event):
+        from PyQt6.QtGui import QPainter, QColor, QPen, QFont
+        from PyQt6.QtCore import Qt as _Qt
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = self.rect().adjusted(6, 6, -6, -6)
+        # semi-transparent background
+        p.fillRect(self.rect(), QColor(15, 23, 42, 158))
+        # dashed border
+        pen = QPen(QColor("#818cf8"))
+        pen.setWidth(3)
+        pen.setStyle(_Qt.PenStyle.DashLine)
+        p.setPen(pen)
+        p.drawRoundedRect(rect, 14, 14)
+        p.end()
+
+    def dragEnterEvent(self, event):
+        if has_supported(paths_from_mime(event.mimeData())):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        if has_supported(paths_from_mime(event.mimeData())):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self.hide()
+        event.accept()
+
+    def dropEvent(self, event):
+        paths = paths_from_mime(event.mimeData())
+        self.hide()
+        self.main.handle_dropped_paths(paths)
+        event.acceptProposedAction()
 
 
 class MainWindow(_QMainWindow):
@@ -43,10 +101,14 @@ class MainWindow(_QMainWindow):
         self.video_path = None
         self.subs = []
         self.worker = None
+        self._pending_subtitle = None
+        self.setAcceptDrops(True)
 
         central = QWidget()
         self.setCentralWidget(central)
         central.setObjectName("central")
+        central.setAcceptDrops(True)
+        self._central = central
         root = QVBoxLayout(central)
 
         self.setStyleSheet(
@@ -66,6 +128,7 @@ class MainWindow(_QMainWindow):
             QProgressBar::chunk { background: #6366f1; border-radius: 5px; }
             QCheckBox { color: #f1f5f9; }
             QComboBox { background: #1e293b; color: #f1f5f9; border: 1px solid #334155; border-radius: 8px; padding: 4px; }
+            QWidget[dragHover="true"] { border: 2px dashed #818cf8; background: rgba(99,102,241,0.18); }
             """
         )
 
@@ -93,7 +156,8 @@ class MainWindow(_QMainWindow):
         self.info_label = QLabel("")
         wlayout.addWidget(self.info_label)
 
-        tabs = QTabWidget()
+        self.tabs = QTabWidget()
+        tabs = self.tabs
         wlayout.addWidget(tabs, 1)
 
         self.embed_tab = EmbedTab(self)
@@ -157,6 +221,133 @@ class MainWindow(_QMainWindow):
         self._conv_input = None
         self._current_outputs = []
         self._cancelled = False
+
+        self._drop_overlay = _DropOverlay(self)
+
+    # ---- Drag and drop -------------------------------------------------
+    def _set_drag_hover(self, on: bool):
+        self.setProperty("dragHover", on)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
+    def show_drop_overlay(self):
+        if getattr(self, "_drop_overlay", None) is not None:
+            self._drop_overlay.setGeometry(self.geometry())
+            self._drop_overlay.raise_()
+            self._drop_overlay.show()
+
+    def hide_drop_overlay(self):
+        if getattr(self, "_drop_overlay", None) is not None:
+            self._drop_overlay.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if getattr(self, "_drop_overlay", None) is not None and self._drop_overlay.isVisible():
+            self._drop_overlay.setGeometry(self.geometry())
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        if getattr(self, "_drop_overlay", None) is not None and self._drop_overlay.isVisible():
+            self._drop_overlay.setGeometry(self.geometry())
+
+    def dragEnterEvent(self, event):
+        paths = paths_from_mime(event.mimeData())
+        if has_supported(paths):
+            self.show_drop_overlay()
+            try:
+                self.statusBar().showMessage("Drop to add video/subtitle files…")
+            except Exception:
+                pass
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        paths = paths_from_mime(event.mimeData())
+        if has_supported(paths):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        from PyQt6.QtGui import QCursor
+        pos = self.mapFromGlobal(QCursor.pos())
+        if self.rect().contains(pos):
+            # Still inside the window (likely over the overlay) -> keep showing.
+            event.accept()
+            return
+        self.hide_drop_overlay()
+        try:
+            self.statusBar().clearMessage()
+        except Exception:
+            pass
+        event.accept()
+
+    def dropEvent(self, event):
+        paths = paths_from_mime(event.mimeData())
+        self.hide_drop_overlay()
+        try:
+            self.statusBar().clearMessage()
+        except Exception:
+            pass
+        self.handle_dropped_paths(paths)
+        if paths:
+            self.log_msg("Dropped: " + ", ".join(paths))
+        event.acceptProposedAction()
+
+    def handle_dropped_paths(self, paths, target=None):
+        if isinstance(paths, str):
+            paths = [paths]
+        paths = list(paths or [])
+        supported = [p for p in paths if is_video_file(p) or is_subtitle_file(p)]
+        if supported:
+            try:
+                self.statusBar().showMessage("Dropped: " + ", ".join(supported), 4000)
+            except Exception:
+                pass
+        elif paths:
+            try:
+                self.statusBar().showMessage("No supported video/subtitle files", 3000)
+            except Exception:
+                pass
+        videos = [p for p in paths if is_video_file(p)]
+        subs = [p for p in paths if is_subtitle_file(p)]
+        # Default target inferred from active tab / widget.
+        if target is None:
+            aw = self.tabs.currentWidget() if hasattr(self, "tabs") else None
+            if aw is self.convert_tab:
+                target = "convert"
+            elif aw is self.embed_tab:
+                target = "embed"
+            else:
+                target = "auto"
+        for v in videos:
+            self.select_video_path(v)
+        # subtitle handling
+        if target in ("convert",):
+            for s in subs:
+                self.select_conv_input_path(s)
+        else:
+            for s in subs:
+                self.select_subtitle_path(s)
+        return paths
+
+    # aliases for compatibility
+    def handle_drop(self, paths, target=None):
+        return self.handle_dropped_paths(paths, target=target)
+
+    def handle_dropped_files(self, paths, target=None):
+        return self.handle_dropped_paths(paths, target=target)
+
+    def on_drop(self, paths, target=None):
+        return self.handle_dropped_paths(paths, target=target)
+
+    def drop_paths(self, paths, target=None):
+        return self.handle_dropped_paths(paths, target=target)
+
+    def process_dropped_files(self, paths, target=None):
+        return self.handle_dropped_paths(paths, target=target)
 
     def closeEvent(self, event):
         if self.worker and self.worker.isRunning():
@@ -263,6 +454,9 @@ class MainWindow(_QMainWindow):
         self.log_msg(f"Selected video: {path} ({len(self.subs)} subtitle stream(s))")
         self.back_btn.setEnabled(True)
         self._add_recent(path)
+        if self._pending_subtitle:
+            self.select_subtitle_path(self._pending_subtitle)
+            self._pending_subtitle = None
         self.stack.setCurrentIndex(1)
 
     def select_subtitle(self):
@@ -271,8 +465,26 @@ class MainWindow(_QMainWindow):
             self, "Select subtitle", "", "Subtitle files (*.srt *.ass *.ssa *.vtt *.sub *.idx *.sup *.txt);;All files (*)"
         )
         if path:
-            self.sub_label.setText(path)
-            self._subtitle_path = path
+            self.select_subtitle_path(path)
+
+    def select_subtitle_path(self, path: str):
+        self.sub_label.setText(path)
+        self._subtitle_path = path
+        try:
+            self.embed_tab.set_subtitle(path)
+        except Exception:
+            pass
+        self.log_msg(f"Selected subtitle: {path}")
+
+    def select_conv_input_path(self, path: str):
+        self._conv_input = path
+        self.conv_in_label.setText(Path(path).name)
+        self._update_conv_out()
+        try:
+            self.convert_tab.set_input(path)
+        except Exception:
+            pass
+        self.log_msg(f"Selected subtitle: {path}")
 
     def browse_embed_out(self):
         from PyQt6.QtWidgets import QFileDialog
@@ -293,9 +505,7 @@ class MainWindow(_QMainWindow):
         )
         if not path:
             return
-        self._conv_input = path
-        self.conv_in_label.setText(Path(path).name)
-        self._update_conv_out()
+        self.select_conv_input_path(path)
 
     def _update_conv_out(self):
         if not self._conv_input:
