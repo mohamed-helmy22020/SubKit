@@ -10,7 +10,7 @@ pip install -r requirements.txt pyinstaller
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 
-pyinstaller --noconfirm --clean --windowed ^
+pyinstaller --noconfirm --clean --windowed --onefile ^
     --name SubKit ^
     --icon assets\icons\256x256.png ^
     --add-data "assets;assets" ^
