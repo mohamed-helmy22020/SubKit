@@ -4,14 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-VIDEO_EXTENSIONS = {
-    ".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v", ".ts", ".m2ts",
-    ".mts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogv",
-}
-
-SUBTITLE_EXTENSIONS = {
-    ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup", ".txt",
-}
+from ..ffmpeg.formats import SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS
 
 
 def is_video_file(path: str) -> bool:

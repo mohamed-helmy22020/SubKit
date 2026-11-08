@@ -6,6 +6,15 @@ import os
 import re
 from pathlib import Path
 
+VIDEO_EXTENSIONS = {
+    ".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v", ".ts", ".m2ts",
+    ".mts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogv",
+}
+
+SUBTITLE_EXTENSIONS = {
+    ".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup", ".txt",
+}
+
 CODEC_EXT = {
     "subrip": "srt",
     "srt": "srt",

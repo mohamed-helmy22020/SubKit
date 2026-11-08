@@ -54,6 +54,16 @@ class WelcomePage(QWidget):
         brow.addStretch(1)
         layout.addLayout(brow)
 
+        layout.addSpacing(8)
+        batch_btn = QPushButton("Batch Extract Folder…")
+        batch_btn.setMinimumWidth(200)
+        batch_btn.clicked.connect(main.select_batch_folder)
+        batch_row = QHBoxLayout()
+        batch_row.addStretch(1)
+        batch_row.addWidget(batch_btn)
+        batch_row.addStretch(1)
+        layout.addLayout(batch_row)
+
         layout.addSpacing(10)
         drop_hint = QLabel("or drag and drop video/subtitle files here")
         drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)

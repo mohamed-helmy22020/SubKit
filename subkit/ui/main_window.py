@@ -28,6 +28,7 @@ from .embed_tab import EmbedTab
 from .extract_tab import ExtractTab
 from .convert_tab import ConvertTab
 from .style_tab import StyleTab
+from .batch_page import BatchPage
 from .dnd import paths_from_mime, has_supported, is_video_file, is_subtitle_file
 from .. import ffmpeg as ft
 
@@ -215,6 +216,9 @@ class MainWindow(_QMainWindow):
 
         self.stack.addWidget(work)
 
+        self.batch_page = BatchPage(self)
+        self.stack.addWidget(self.batch_page)
+
         self._subtitle_path = None
         self._conv_input = None
         self._current_outputs = []
@@ -348,7 +352,12 @@ class MainWindow(_QMainWindow):
         return self.handle_dropped_paths(paths, target=target)
 
     def closeEvent(self, event):
-        if self.worker and self.worker.isRunning():
+        batch_running = (
+            getattr(self, "batch_page", None) is not None
+            and self.batch_page.worker is not None
+            and self.batch_page.worker.isRunning()
+        )
+        if (self.worker and self.worker.isRunning()) or batch_running:
             from PyQt6.QtWidgets import QMessageBox
             reply = QMessageBox.question(
                 self, "Task running",
@@ -358,9 +367,12 @@ class MainWindow(_QMainWindow):
             if reply != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
-            self._cancelled = True
-            self.worker.cancel()
-            self.worker.wait(10000)
+            if self.worker and self.worker.isRunning():
+                self._cancelled = True
+                self.worker.cancel()
+                self.worker.wait(10000)
+            if batch_running:
+                self.batch_page.cancel_and_wait()
         event.accept()
 
     def _icon_path(self):
@@ -421,6 +433,16 @@ class MainWindow(_QMainWindow):
         if not path:
             return
         self.select_video_path(path)
+
+    def select_batch_folder(self):
+        from PyQt6.QtWidgets import QFileDialog
+        folder = QFileDialog.getExistingDirectory(self, "Select folder with videos")
+        if folder:
+            self.start_batch_extract(folder)
+
+    def start_batch_extract(self, folder: str):
+        self.batch_page.start(folder)
+        self.stack.setCurrentWidget(self.batch_page)
 
     def select_video_path(self, path: str):
         self.video_path = path
