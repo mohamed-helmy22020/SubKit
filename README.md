@@ -27,6 +27,16 @@ cd SubKit
 ./install.sh
 ```
 
+### Build packages
+
+```bash
+./build.sh all        # .deb, .rpm, AppImage, and (via wine) .exe
+./build.sh ubuntu     # .deb
+./build.sh fedora     # .rpm
+./build.sh appimage   # AppImage
+./build.sh windows    # .exe (run build.bat on Windows)
+```
+
 This copies the app to `~/.local/share/subkit`, creates an isolated Python
 environment, and registers a desktop entry. Launch it from your app menu or by
 running `subkit`. To remove it:
