@@ -15,6 +15,10 @@ def is_subtitle_file(path: str) -> bool:
     return Path(path).suffix.lower() in SUBTITLE_EXTENSIONS
 
 
+def is_folder(path: str) -> bool:
+    return Path(path).is_dir()
+
+
 def paths_from_mime(mime) -> list[str]:
     if not mime.hasUrls():
         return []
@@ -26,7 +30,9 @@ def paths_from_mime(mime) -> list[str]:
 
 
 def has_supported(paths) -> bool:
-    return any(is_video_file(p) or is_subtitle_file(p) for p in paths)
+    return any(
+        is_video_file(p) or is_subtitle_file(p) or is_folder(p) for p in paths
+    )
 
 
 # Backward/alternative names

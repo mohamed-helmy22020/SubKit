@@ -6,7 +6,6 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
-from .dnd import paths_from_mime, has_supported
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -20,7 +19,6 @@ class WelcomePage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.setAcceptDrops(True)
         layout = QVBoxLayout(self)
         layout.addStretch(1)
 
@@ -65,7 +63,9 @@ class WelcomePage(QWidget):
         layout.addLayout(batch_row)
 
         layout.addSpacing(10)
-        drop_hint = QLabel("or drag and drop video/subtitle files here")
+        drop_hint = QLabel(
+            "or drag and drop video/subtitle files, or a folder to batch extract"
+        )
         drop_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         drop_hint.setStyleSheet("color: #94a3b8;")
         layout.addWidget(drop_hint)
@@ -87,56 +87,6 @@ class WelcomePage(QWidget):
         layout.addLayout(self.recent_container)
 
         layout.addStretch(2)
-
-    def _set_drag_hover(self, on: bool):
-        self.setProperty("dragHover", on)
-        self.style().unpolish(self)
-        self.style().polish(self)
-        self.update()
-
-    def dragEnterEvent(self, event):
-        paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
-            self.main.show_drop_overlay()
-            try:
-                self.main.statusBar().showMessage("Drop to add video/subtitle files…")
-            except Exception:
-                pass
-            event.acceptProposedAction()
-        else:
-            event.ignore()
-
-    def dragMoveEvent(self, event):
-        paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
-            event.acceptProposedAction()
-        else:
-            event.ignore()
-
-    def dragLeaveEvent(self, event):
-        from PyQt6.QtGui import QCursor
-        pos = self.main.mapFromGlobal(QCursor.pos())
-        if self.main.rect().contains(pos):
-            event.accept()
-            return
-        self.main.hide_drop_overlay()
-        try:
-            self.main.statusBar().clearMessage()
-        except Exception:
-            pass
-        event.accept()
-
-    def dropEvent(self, event):
-        paths = paths_from_mime(event.mimeData())
-        self.main.hide_drop_overlay()
-        try:
-            self.main.statusBar().clearMessage()
-        except Exception:
-            pass
-        self.main.handle_dropped_paths(paths, target="embed")
-        if paths:
-            self.main.log_msg("Dropped: " + ", ".join(paths))
-        event.acceptProposedAction()
 
     def set_recent(self, paths):
         # clear

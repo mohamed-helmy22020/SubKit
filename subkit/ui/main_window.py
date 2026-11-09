@@ -7,8 +7,9 @@ import os
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt, QTimer
 from PyQt6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -29,7 +30,13 @@ from .extract_tab import ExtractTab
 from .convert_tab import ConvertTab
 from .style_tab import StyleTab
 from .batch_page import BatchPage
-from .dnd import paths_from_mime, has_supported, is_video_file, is_subtitle_file
+from .dnd import (
+    paths_from_mime,
+    has_supported,
+    is_folder,
+    is_video_file,
+    is_subtitle_file,
+)
 from .. import ffmpeg as ft
 
 
@@ -43,14 +50,17 @@ class _DropOverlay(QWidget):
         self.setAcceptDrops(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        label = QLabel("Drop files to add")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        label.setStyleSheet(
+        self.label = QLabel("Drop video/subtitle files to add")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setStyleSheet(
             "color: #f1f5f9; font-size: 22px; font-weight: 700;"
             "background: transparent; border: none;"
         )
-        layout.addWidget(label)
+        layout.addWidget(self.label)
         self.hide()
+
+    def set_hint(self, text: str):
+        self.label.setText(text)
 
     def paintEvent(self, event):
         from PyQt6.QtGui import QPainter, QColor, QPen, QFont
@@ -69,24 +79,33 @@ class _DropOverlay(QWidget):
         p.end()
 
     def dragEnterEvent(self, event):
-        if has_supported(paths_from_mime(event.mimeData())):
+        if self.main.can_accept_paths(paths_from_mime(event.mimeData())):
+            self.main.note_drag_position(self, event.position())
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dragMoveEvent(self, event):
-        if has_supported(paths_from_mime(event.mimeData())):
+        if self.main.can_accept_paths(paths_from_mime(event.mimeData())):
+            self.main.note_drag_position(self, event.position())
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dragLeaveEvent(self, event):
-        self.hide()
+        self.main._handle_drag_leave()
         event.accept()
+
+    def leaveEvent(self, event):
+        self.main._handle_drag_leave()
+        super().leaveEvent(event)
 
     def dropEvent(self, event):
         paths = paths_from_mime(event.mimeData())
-        self.hide()
+        self.main.hide_drop_overlay()
+        if not self.main.can_accept_paths(paths):
+            event.ignore()
+            return
         self.main.handle_dropped_paths(paths)
         event.acceptProposedAction()
 
@@ -226,6 +245,18 @@ class MainWindow(_QMainWindow):
 
         self._drop_overlay = _DropOverlay(self)
 
+        # While the overlay is visible we watch drag events application-wide.
+        # Wayland (and some X11 setups) do not update QCursor during a drag,
+        # and leaving through the title bar may not deliver drag-leave to the
+        # widget under the pointer, so track the drag's own coordinates too.
+        self._last_drag_global = None
+        self._last_drag_ts = 0.0
+        self._drag_filter_installed = False
+
+        self._overlay_timer = QTimer(self)
+        self._overlay_timer.setInterval(100)
+        self._overlay_timer.timeout.connect(self._check_overlay_pointer)
+
     # ---- Drag and drop -------------------------------------------------
     def _set_drag_hover(self, on: bool):
         self.setProperty("dragHover", on)
@@ -233,15 +264,148 @@ class MainWindow(_QMainWindow):
         self.style().polish(self)
         self.update()
 
+    def _on_welcome(self) -> bool:
+        return (
+            getattr(self, "stack", None) is not None
+            and self.stack.currentWidget() is self.welcome_page
+        )
+
+    def can_accept_paths(self, paths) -> bool:
+        """Return True if the current screen accepts these dropped paths."""
+        paths = list(paths or [])
+        if not has_supported(paths):
+            return False
+        # Folders start a batch run, which is only offered on the welcome screen.
+        if any(is_folder(p) for p in paths) and not self._on_welcome():
+            return False
+        return True
+
     def show_drop_overlay(self):
         if getattr(self, "_drop_overlay", None) is not None:
+            if self._on_welcome():
+                self._drop_overlay.set_hint(
+                    "Drop video/subtitle files, or a folder to batch extract"
+                )
+            else:
+                self._drop_overlay.set_hint("Drop video/subtitle files to add")
             self._drop_overlay.setGeometry(self.rect())
             self._drop_overlay.raise_()
             self._drop_overlay.show()
+            self._last_drag_global = None
+            self._last_drag_ts = time.time()
+            self._overlay_timer.start()
+            if not self._drag_filter_installed:
+                app = QApplication.instance()
+                if app is not None:
+                    app.installEventFilter(self)
+                    self._drag_filter_installed = True
 
     def hide_drop_overlay(self):
         if getattr(self, "_drop_overlay", None) is not None:
             self._drop_overlay.hide()
+        if getattr(self, "_overlay_timer", None) is not None:
+            self._overlay_timer.stop()
+        if getattr(self, "_drag_filter_installed", False):
+            app = QApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self)
+            self._drag_filter_installed = False
+        try:
+            self.statusBar().clearMessage()
+        except Exception:
+            pass
+
+    def _near_window_edge(self, pos) -> bool:
+        margin = 40
+        return (
+            pos.y() <= margin
+            or pos.x() <= margin
+            or pos.x() >= self.width() - margin
+            or pos.y() >= self.height() - margin
+        )
+
+    def _drag_point_is_outside(self, global_pos) -> bool:
+        if global_pos is None:
+            return False
+        local = self.mapFromGlobal(global_pos)
+        return not self.rect().contains(local)
+
+    def note_drag_position(self, widget, pos):
+        """Record the latest drag position from a widget-local event."""
+        try:
+            point = pos.toPoint() if hasattr(pos, "toPoint") else pos
+            global_pos = widget.mapToGlobal(point)
+        except Exception:
+            return
+        self._last_drag_global = global_pos
+        self._last_drag_ts = time.time()
+        if self._drag_point_is_outside(global_pos):
+            QTimer.singleShot(0, self.hide_drop_overlay)
+
+    def eventFilter(self, obj, event):
+        if getattr(self, "_drop_overlay", None) is None or not self._drop_overlay.isVisible():
+            return super().eventFilter(obj, event)
+
+        etype = event.type()
+        if etype in (QEvent.Type.DragEnter, QEvent.Type.DragMove) and isinstance(obj, QWidget):
+            try:
+                global_pos = obj.mapToGlobal(event.position().toPoint())
+            except Exception:
+                global_pos = None
+            if global_pos is not None:
+                self._last_drag_global = global_pos
+                self._last_drag_ts = time.time()
+                if self._drag_point_is_outside(global_pos):
+                    QTimer.singleShot(0, self.hide_drop_overlay)
+        elif etype in (QEvent.Type.DragLeave, QEvent.Type.Leave):
+            self._handle_drag_leave()
+        elif etype == QEvent.Type.Drop:
+            QTimer.singleShot(0, self.hide_drop_overlay)
+        return super().eventFilter(obj, event)
+
+    def _handle_drag_leave(self):
+        # A drag-leave can mean either "moved to another widget inside the
+        # window" or "left the window". If another drag event arrives quickly
+        # we keep the overlay; otherwise the drag really left, so hide it.
+        if self._last_drag_global is not None:
+            local = self.mapFromGlobal(self._last_drag_global)
+            if not self.rect().contains(local) or self._near_window_edge(local):
+                QTimer.singleShot(0, self.hide_drop_overlay)
+                return
+        QTimer.singleShot(120, self._hide_if_drag_stale)
+
+    def _hide_if_drag_stale(self):
+        if getattr(self, "_drop_overlay", None) is None or not self._drop_overlay.isVisible():
+            return
+        if time.time() - self._last_drag_ts >= 0.12:
+            self.hide_drop_overlay()
+
+    def _check_overlay_pointer(self):
+        if getattr(self, "_drop_overlay", None) is None or not self._drop_overlay.isVisible():
+            self._overlay_timer.stop()
+            return
+
+        # Prefer the position reported by the drag events; fall back to the
+        # cursor when no drag event has been seen yet.
+        global_pos = self._last_drag_global
+        if global_pos is None:
+            from PyQt6.QtGui import QCursor
+
+            global_pos = QCursor.pos()
+        local = self.mapFromGlobal(global_pos)
+        if not self.rect().contains(local):
+            self.hide_drop_overlay()
+            return
+        stale = time.time() - self._last_drag_ts
+        # If the drag stalls at the window edge, it likely moved onto the
+        # title bar / non-client area where Qt stops sending drag events.
+        if self._last_drag_global is not None and stale > 0.35 and self._near_window_edge(local):
+            self.hide_drop_overlay()
+            return
+        # Last-resort: no drag events at all for a while means the drag left
+        # the application (or is paused); hide and let the next move re-show.
+        if stale > 1.0:
+            self.hide_drop_overlay()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -255,10 +419,15 @@ class MainWindow(_QMainWindow):
 
     def dragEnterEvent(self, event):
         paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
+        if self.can_accept_paths(paths):
             self.show_drop_overlay()
+            self.note_drag_position(self, event.position())
             try:
-                self.statusBar().showMessage("Drop to add video/subtitle files…")
+                self.statusBar().showMessage(
+                    "Drop video/subtitle files, or a folder to batch extract…"
+                    if self._on_welcome()
+                    else "Drop video/subtitle files…"
+                )
             except Exception:
                 pass
             event.acceptProposedAction()
@@ -267,32 +436,29 @@ class MainWindow(_QMainWindow):
 
     def dragMoveEvent(self, event):
         paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
+        if self.can_accept_paths(paths):
+            if not self._drop_overlay.isVisible():
+                self.show_drop_overlay()
+            self.note_drag_position(self, event.position())
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dragLeaveEvent(self, event):
-        from PyQt6.QtGui import QCursor
-        pos = self.mapFromGlobal(QCursor.pos())
-        if self.rect().contains(pos):
-            # Still inside the window (likely over the overlay) -> keep showing.
-            event.accept()
-            return
-        self.hide_drop_overlay()
-        try:
-            self.statusBar().clearMessage()
-        except Exception:
-            pass
+        self._handle_drag_leave()
         event.accept()
+
+    def leaveEvent(self, event):
+        if getattr(self, "_drop_overlay", None) is not None and self._drop_overlay.isVisible():
+            self._handle_drag_leave()
+        super().leaveEvent(event)
 
     def dropEvent(self, event):
         paths = paths_from_mime(event.mimeData())
         self.hide_drop_overlay()
-        try:
-            self.statusBar().clearMessage()
-        except Exception:
-            pass
+        if not self.can_accept_paths(paths):
+            event.ignore()
+            return
         self.handle_dropped_paths(paths)
         if paths:
             self.log_msg("Dropped: " + ", ".join(paths))
@@ -302,6 +468,23 @@ class MainWindow(_QMainWindow):
         if isinstance(paths, str):
             paths = [paths]
         paths = list(paths or [])
+        folders = [p for p in paths if is_folder(p)]
+        if folders and not self._on_welcome():
+            try:
+                self.statusBar().showMessage(
+                    "Folders are only supported on the welcome screen", 3000
+                )
+            except Exception:
+                pass
+            return paths
+        if folders:
+            folder = folders[0]
+            try:
+                self.statusBar().showMessage(f"Batch folder: {folder}", 4000)
+            except Exception:
+                pass
+            self.start_batch_extract(folder)
+            return paths
         supported = [p for p in paths if is_video_file(p) or is_subtitle_file(p)]
         if supported:
             try:
@@ -315,15 +498,18 @@ class MainWindow(_QMainWindow):
                 pass
         videos = [p for p in paths if is_video_file(p)]
         subs = [p for p in paths if is_subtitle_file(p)]
-        # Default target inferred from active tab / widget.
+        # Default target inferred from the active screen / tab.
         if target is None:
-            aw = self.tabs.currentWidget() if hasattr(self, "tabs") else None
-            if aw is self.convert_tab:
-                target = "convert"
-            elif aw is self.embed_tab:
+            if self._on_welcome():
                 target = "embed"
             else:
-                target = "auto"
+                aw = self.tabs.currentWidget() if hasattr(self, "tabs") else None
+                if aw is self.convert_tab:
+                    target = "convert"
+                elif aw is self.embed_tab:
+                    target = "embed"
+                else:
+                    target = "auto"
         for v in videos:
             self.select_video_path(v)
         # subtitle handling

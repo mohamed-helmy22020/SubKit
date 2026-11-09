@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import ffmpeg as ft
-from .dnd import paths_from_mime, has_supported
+from .dnd import paths_from_mime
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 from PyQt6.QtWidgets import (
@@ -95,8 +95,9 @@ class EmbedTab(QWidget):
 
     def dragEnterEvent(self, event):
         paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
+        if self.main.can_accept_paths(paths):
             self.main.show_drop_overlay()
+            self.main.note_drag_position(self, event.position())
             try:
                 self.main.statusBar().showMessage("Drop to add video/subtitle files…")
             except Exception:
@@ -107,7 +108,10 @@ class EmbedTab(QWidget):
 
     def dragMoveEvent(self, event):
         paths = paths_from_mime(event.mimeData())
-        if has_supported(paths):
+        if self.main.can_accept_paths(paths):
+            if not self.main._drop_overlay.isVisible():
+                self.main.show_drop_overlay()
+            self.main.note_drag_position(self, event.position())
             event.acceptProposedAction()
         else:
             event.ignore()
@@ -128,10 +132,9 @@ class EmbedTab(QWidget):
     def dropEvent(self, event):
         paths = paths_from_mime(event.mimeData())
         self.main.hide_drop_overlay()
-        try:
-            self.main.statusBar().clearMessage()
-        except Exception:
-            pass
+        if not self.main.can_accept_paths(paths):
+            event.ignore()
+            return
         self.main.handle_dropped_paths(paths, target="embed")
         if paths:
             self.main.log_msg("Dropped: " + ", ".join(paths))
