@@ -593,7 +593,9 @@ class MainWindow(_QMainWindow):
         try:
             data = json.loads(self._recent_path().read_text())
             if isinstance(data, list):
-                return [p for p in data if isinstance(p, str)][:3]
+                return [
+                    p for p in data if isinstance(p, str) and Path(p).is_file()
+                ][:3]
         except Exception:
             pass
         return []
@@ -605,6 +607,8 @@ class MainWindow(_QMainWindow):
             pass
 
     def _add_recent(self, path):
+        if not Path(path).is_file():
+            return
         if path in self._recent:
             self._recent.remove(path)
         self._recent.insert(0, path)
@@ -641,7 +645,12 @@ class MainWindow(_QMainWindow):
             )
         except Exception as e:
             self.info_label.setText(f"Probe error: {e}")
-        self.subs = ft.list_subtitles(path)
+        try:
+            self.subs = ft.list_subtitles(path)
+        except Exception as e:
+            self.subs = []
+            self.info_label.setText(f"Probe error: {e}")
+            self.log_msg(f"Could not read subtitle streams from {path}: {e}")
         self.sub_list.clear()
         for s in self.subs:
             label = f"#{s['index']}  {s['codec']}  lang={s['language'] or '?'}  title={s['title'] or '-'}"

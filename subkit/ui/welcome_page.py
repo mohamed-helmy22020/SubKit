@@ -89,6 +89,7 @@ class WelcomePage(QWidget):
         layout.addStretch(2)
 
     def set_recent(self, paths):
+        paths = [p for p in (paths or []) if Path(p).is_file()]
         # clear
         while self.recent_container.count():
             item = self.recent_container.takeAt(0)
@@ -100,7 +101,6 @@ class WelcomePage(QWidget):
             return
         self.recent_label.setVisible(True)
         for p in paths:
-            from pathlib import Path
             btn = QPushButton(Path(p).name)
             btn.setToolTip(p)
             btn.clicked.connect(lambda checked=False, path=p: self.main.select_video_path(path))
