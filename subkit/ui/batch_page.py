@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .batch_worker import BatchExtractWorker
+from .batch_convert_worker import BatchConvertWorker
 
 
 class BatchPage(QWidget):
@@ -62,6 +63,15 @@ class BatchPage(QWidget):
 
         self.eta_label = QLabel("")
         pl.addWidget(self.eta_label)
+
+        orow = QHBoxLayout()
+        orow.addWidget(QLabel("Operation:"))
+        self.operation_combo = QComboBox()
+        self.operation_combo.addItems(["Extract subtitles", "Convert embedded subtitles"])
+        self.operation_combo.currentTextChanged.connect(self._update_format_options)
+        orow.addWidget(self.operation_combo)
+        orow.addStretch(1)
+        pl.addLayout(orow)
 
         frow = QHBoxLayout()
         frow.addWidget(QLabel("Subtitle format:"))
@@ -123,6 +133,7 @@ class BatchPage(QWidget):
         self._total_videos = 0
         self._done_videos = 0
         self.format_combo.setEnabled(True)
+        self.operation_combo.setEnabled(True)
         self.start_btn.setText("Start")
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
@@ -134,6 +145,13 @@ class BatchPage(QWidget):
     def start(self, folder: str):
         self.prepare(folder)
 
+    def _update_format_options(self, text: str):
+        self.format_combo.clear()
+        if text.startswith("Convert"):
+            self.format_combo.addItems(["srt", "ass", "vtt"])
+        else:
+            self.format_combo.addItems(["Original", "srt", "ass", "vtt"])
+
     def start_extraction(self):
         if not getattr(self, "folder", None):
             return
@@ -142,8 +160,9 @@ class BatchPage(QWidget):
 
         fmt = self.format_combo.currentText().strip()
         target_format = None if fmt == "Original" else fmt
+        converting = self.operation_combo.currentText().startswith("Convert")
 
-        self.title.setText("Batch Extract")
+        self.title.setText("Batch Convert" if converting else "Batch Extract")
         self._start_time = time.time()
         self._total_videos = 0
         self._done_videos = 0
@@ -154,11 +173,15 @@ class BatchPage(QWidget):
         self.overall_label.setText("Videos: 0/0")
         self.eta_label.setText("")
         self.format_combo.setEnabled(False)
+        self.operation_combo.setEnabled(False)
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.continue_btn.setEnabled(False)
 
-        self.worker = BatchExtractWorker(self.folder, target_format=target_format)
+        if converting:
+            self.worker = BatchConvertWorker(self.folder, target_format=target_format or "srt")
+        else:
+            self.worker = BatchExtractWorker(self.folder, target_format=target_format)
         self.worker.log.connect(self._on_log)
         self.worker.overall.connect(self._on_overall)
         self.worker.current.connect(self._on_current)
@@ -193,6 +216,7 @@ class BatchPage(QWidget):
         self.stop_btn.setEnabled(False)
         self.continue_btn.setEnabled(False)
         self.format_combo.setEnabled(True)
+        self.operation_combo.setEnabled(True)
         self.start_btn.setText("Start again")
         self.start_btn.setEnabled(True)
         if status == "err":

@@ -28,6 +28,7 @@ from .welcome_page import WelcomePage
 from .embed_tab import EmbedTab
 from .extract_tab import ExtractTab
 from .convert_tab import ConvertTab
+from .convert_embedded_tab import ConvertEmbeddedTab
 from .style_tab import StyleTab
 from .batch_page import BatchPage
 from .dnd import (
@@ -182,10 +183,12 @@ class MainWindow(_QMainWindow):
         self.extract_tab = ExtractTab(self)
         self.convert_tab = ConvertTab(self)
         self.style_tab = StyleTab(self)
+        self.convert_embedded_tab = ConvertEmbeddedTab(self)
         tabs.addTab(self.embed_tab, "Embed")
         tabs.addTab(self.extract_tab, "Extract")
         tabs.addTab(self.convert_tab, "Convert")
         tabs.addTab(self.style_tab, "Style")
+        tabs.addTab(self.convert_embedded_tab, "Convert Embedded")
 
         # Aliases for existing logic
         self.sub_label = self.embed_tab.sub_label
@@ -206,6 +209,10 @@ class MainWindow(_QMainWindow):
         self.conv_format = self.convert_tab.conv_format
         self.conv_out = self.convert_tab.conv_out
         self.conv_btn = self.convert_tab.conv_btn
+
+        self.convert_embedded_format = self.convert_embedded_tab.conv_format
+        self.convert_embedded_out = self.convert_embedded_tab.conv_out
+        self.convert_embedded_btn = self.convert_embedded_tab.conv_btn
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
@@ -666,6 +673,7 @@ class MainWindow(_QMainWindow):
         p = Path(path)
         self.embed_out.setText(str(p.parent / f"{p.stem}_embedded{p.suffix}"))
         self.extract_dir.setText(ft.default_extract_dir(path))
+        self.convert_embedded_out.setText(str(p.parent / f"{p.stem}_converted.mkv"))
         self.log_msg(f"Selected video: {path} ({len(self.subs)} subtitle stream(s))")
         self.back_btn.setEnabled(True)
         self._add_recent(path)
@@ -736,6 +744,26 @@ class MainWindow(_QMainWindow):
         )
         if path:
             self.conv_out.setText(path)
+
+    def browse_convert_embedded_out(self):
+        from PyQt6.QtWidgets import QFileDialog
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Output video", self.convert_embedded_out.text(), "Video files (*.mkv *.mp4 *.mov *.webm);;All files (*)"
+        )
+        if path:
+            self.convert_embedded_out.setText(path)
+
+    def do_convert_embedded(self):
+        if not self.video_path:
+            return
+        out = self.convert_embedded_out.text().strip()
+        if not out:
+            QMessageBox.warning(self, "No output", "Please specify output path.")
+            return
+        tf = self.convert_embedded_format.currentText().strip()
+        self.log_msg(f"Output: {out}")
+        self._current_outputs = [out]
+        self._run_task(ft.convert_embedded, self.video_path, out, target_format=tf)
 
     def go_back(self):
         if self.worker and self.worker.isRunning():
