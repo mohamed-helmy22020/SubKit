@@ -75,7 +75,7 @@ Name:           subkit
 Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Desktop app to embed/extract subtitles in videos
-License:        MIT
+License:        GPLv3+
 Requires:       ffmpeg
 
 %description
